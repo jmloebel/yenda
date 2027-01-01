@@ -311,6 +311,47 @@ test('representative PeTAL project survives a full export-import-export round tr
 	assert.deepEqual(canonicalPeTALXML(secondExport.xml), canonicalPeTALXML(firstExport.xml));
 });
 
+test('PeTAL import keeps object metadata in every project language', async () => {
+	let sourceFixture = clone(fixture);
+	sourceFixture.groups[0].uuid = '01000000-0000-4000-8000-000000000001';
+	sourceFixture.bases['20'].metadata.push({language: 'en', contents: [{key: 'custom.note', value: '{#}regular{#}Object note'}]});
+	let exported = await buildPeTALProjectXMLExport({manager: createFixtureManager(sourceFixture)});
+	let getObjectMetadata = (root) => Array.from(getFirstByName(root, 'object').childNodes).filter((node) => node.localName === 'metadata');
+
+	// HyperImage 3 and Yenda write one metadata element per language.
+	let document = parseXML(exported.xml);
+	assert.deepEqual(getObjectMetadata(document).map((element) => element.getAttribute('xml:lang')), ['de', 'en']);
+
+	// The order of the languages must not decide which one survives.
+	let reversed = parseXML(exported.xml);
+	let [german, english] = getObjectMetadata(reversed);
+	german.parentNode.insertBefore(english, german);
+
+	// A single metadata element holding every language is equally valid.
+	let combined = parseXML(exported.xml);
+	let [first, second] = getObjectMetadata(combined);
+	getFirstByName(first, 'rdf').appendChild(getFirstByName(second, 'description'));
+	second.parentNode.removeChild(second);
+
+	for ( let [layout, source] of Object.entries({document, reversed, combined}) ) {
+		let xmlText = new XMLSerializer().serializeToString(source);
+		let companion = new File(['fixture image'], '21000000-0000-4000-8000-000000000021.jpg', {type: 'image/jpeg'});
+		let destinationManager = new InMemoryPeTALManager();
+		await executePeTALImport({
+			manager: destinationManager,
+			xmlText,
+			companionFiles: [companion],
+			inspection: inspectXMLImportFile({xmlText, companionFiles: [companion]})
+		});
+		let imported = await destinationManager.getBaseElement('20000000-0000-4000-8000-000000000020');
+		let notes = Object.fromEntries(imported.metadata.map((record) => {
+			let value = record.contents.find((entry) => entry.key === 'custom.note').value;
+			return [record.language, parseLegacyRichTextModel(value || '').map((chunk) => chunk.text).join('')];
+		}));
+		assert.deepEqual(notes, {de: 'Objektnotiz', en: 'Object note'}, layout);
+	}
+});
+
 test('PeTAL import resolves Java-style references with trailing slashes', async () => {
 	let sourceFixture = clone(fixture);
 	sourceFixture.groups[0].uuid = '01000000-0000-4000-8000-000000000001';

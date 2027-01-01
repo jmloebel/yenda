@@ -390,8 +390,9 @@ async function _importObjectsViewsAndInscriptions(context, onProgress) {
 
 		context.baseMap.set(sourceId, object);
 
-		let metadataContainer = _getFirstElementByName(objectElement, 'metadata');
-		if ( metadataContainer ) await _applyTemplateMetadata(context, object, _getRDFDescriptions(metadataContainer));
+		// HyperImage and Yenda write one metadata element per language.
+		let descriptions = _getDirectChildrenByName(objectElement, 'metadata').flatMap(_getRDFDescriptions);
+		if ( descriptions.length > 0 ) await _applyTemplateMetadata(context, object, descriptions);
 
 		let createdContentIDs = [];
 		let defaultViewSourceId = null;

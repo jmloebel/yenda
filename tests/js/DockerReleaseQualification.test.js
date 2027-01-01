@@ -71,19 +71,19 @@ async function fixture() {
 	const bin = join(directory, 'bin');
 	await mkdir(bin);
 	await writeFile(join(directory, '.env.docker'), '# qualification fixture\n', {mode: 0o600});
-	const releaseBundle = join(directory, 'yenda-3.87.42.release.json');
+	const releaseBundle = join(directory, 'yenda-3.87.43.release.json');
 	const lockSha256 = Object.fromEntries([
 		'Dockerfile', 'composer.lock', 'docker/mariadb/Dockerfile', 'package-lock.json',
 		'resources/docker/release-contract-v1.json', 'symfony.lock'
 	].map(name => [name, digest('a')]));
 	await writeFile(releaseBundle, `${JSON.stringify({
 		profile: 'yenda-oci-release-v1',
-		version: '3.87.42',
-		build: 389,
+		version: '3.87.43',
+		build: 390,
 		platforms: ['linux/amd64', 'linux/arm64'],
 		source: {
 			repository: 'https://github.com/jmloebel/yenda',
-			tag: 'v3.87.42',
+			tag: 'v3.87.43',
 			revision,
 			created: '2026-08-27T09:00:00Z',
 			lockSha256
@@ -93,7 +93,7 @@ async function fixture() {
 			database: {repository: 'ghcr.io/jmloebel/yenda-mariadb', digest: indexDigest('d'), platformDigests: {'linux/amd64': indexDigest('1'), 'linux/arm64': indexDigest('2')}}
 		},
 		signature: {
-			identity: 'https://github.com/jmloebel/yenda/.github/workflows/release-oci.yml@refs/tags/v3.87.42',
+			identity: 'https://github.com/jmloebel/yenda/.github/workflows/release-oci.yml@refs/tags/v3.87.43',
 			issuer: 'https://token.actions.githubusercontent.com'
 		},
 		attestations: {sbom: 'https://spdx.dev/Document', provenance: 'https://slsa.dev/provenance/v1'},
@@ -125,7 +125,7 @@ case "\${1:-} \${2:-}" in
   'image inspect')
     reference=$3
     case "$reference" in *mariadb*) id=$hash_b ;; *) id=$hash_a ;; esac
-    printf '{"Id":"sha256:%s","Architecture":"%s","Config":{"Labels":{"org.opencontainers.image.version":"3.87.42","eu.yenda.build":"389","org.opencontainers.image.revision":"${revision}"}}}\\n' "$id" "\${STUB_ARCH:-amd64}"
+    printf '{"Id":"sha256:%s","Architecture":"%s","Config":{"Labels":{"org.opencontainers.image.version":"3.87.43","eu.yenda.build":"390","org.opencontainers.image.revision":"${revision}"}}}\\n' "$id" "\${STUB_ARCH:-amd64}"
     ;;
   'compose '*)
     case " $* " in
@@ -178,7 +178,7 @@ case "\${1:-}" in verify|verify-blob) exit 0 ;; *) exit 96 ;; esac
 
 test('qualification contract covers every product outcome and fixes human timing gates', () => {
 	assert.equal(contract.profile, 'yenda-docker-qualification-contract-v1');
-	assert.deepEqual(contract.release, {version: '3.87.42', build: 389});
+	assert.deepEqual(contract.release, {version: '3.87.43', build: 390});
 	assert.deepEqual(contract.architectures, ['amd64', 'arm64']);
 	assert.equal(contract.scenarios.length, 16);
 	assert.equal(new Set(contract.scenarios.map(scenario => scenario.id)).size, 16);

@@ -1156,7 +1156,7 @@
 				} catch (error) { failed(); }
 				finally { cleanup(); }
 			};
-			worker.postMessage({items:data.items, groups:data.groups, templates:data.templates, languages:data.languages});
+			worker.postMessage({items:data.items, groups:data.groups, templates:data.templates, languages:data.languages, objectTitleKey:data.objectTitleKey});
 		} catch (error) { failed(); }
 	};
 

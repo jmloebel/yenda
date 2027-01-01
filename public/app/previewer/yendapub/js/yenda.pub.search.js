@@ -129,6 +129,10 @@ self.addEventListener("message", function(e) {
 				});
 			}
 			if ( titlekey ) doc.title = getMDValue(mditem, titlekey, false);
+			// Objects can have several titles; the Title filter finds them by any of these.
+			if ( item.base == 'YLObject' ) doc.title = [data.objectTitleKey, 'dc.title', 'HIBase.title'].map(function(key) {
+				return key ? getMDValue(mditem, key, false) : null;
+			}).filter(function(title, index, titles) { return title && titles.indexOf(title) === index; }).join(' ') || null;
 			if ( sourcekey ) doc.source = getMDValue(mditem, sourcekey, false);
 			if ( annotationkey ) doc.annotation = getMDValue(mditem, annotationkey, true);
 			if ( contentkey ) doc.content = getMDValue(mditem, contentkey, true);

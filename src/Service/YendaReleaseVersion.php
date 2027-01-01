@@ -7,6 +7,6 @@ namespace App\Service;
 /** Build identity embedded in immutable preservation metadata. */
 final class YendaReleaseVersion
 {
-    public const VERSION = '3.87.47';
-    public const BUILD = 394;
+    public const VERSION = '3.87.48';
+    public const BUILD = 395;
 }

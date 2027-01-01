@@ -21,7 +21,7 @@ function phpContract(path) {
 
 test('release contract is exact, schema-explicit and rollback bounded', () => {
 	assert.equal(contract.profile, 'yenda-docker-release-contract-v1');
-	assert.deepEqual({version: contract.version, build: contract.build}, {version: '3.87.46', build: 393});
+	assert.deepEqual({version: contract.version, build: contract.build}, {version: '3.87.47', build: 394});
 	assert.equal(contract.installationProfile, 'yenda-docker-installation-state-v1');
 	assert.match(contract.legacySchema.fingerprint, /^[0-9a-f]{64}$/);
 	assert.equal(contract.persistentUpgrade, null);

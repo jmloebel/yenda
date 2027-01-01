@@ -92,7 +92,7 @@ test('release bundle binds source locks, exact platform manifests and trust iden
 		await writeFile(applicationIndex, JSON.stringify(index(digest('1'), digest('2'))));
 		await writeFile(databaseIndex, JSON.stringify(index(digest('5'), digest('6'))));
 		const createdBundle = releaseScript([
-			'bundle', '--tag', 'v3.87.46', '--revision', revision, '--created', created,
+			'bundle', '--tag', 'v3.87.47', '--revision', revision, '--created', created,
 			'--app-digest', digest('a'), '--app-index', applicationIndex,
 			'--database-digest', digest('b'), '--database-index', databaseIndex,
 			'--output', bundlePath
@@ -103,7 +103,7 @@ test('release bundle binds source locks, exact platform manifests and trust iden
 		assert.deepEqual(bundle.platforms, ['linux/amd64', 'linux/arm64']);
 		assert.equal(bundle.images.application.digest, digest('a'));
 		assert.equal(bundle.images.database.platformDigests['linux/arm64'], digest('6'));
-		assert.equal(bundle.signature.identity, 'https://github.com/jmloebel/yenda/.github/workflows/release-oci.yml@refs/tags/v3.87.46');
+		assert.equal(bundle.signature.identity, 'https://github.com/jmloebel/yenda/.github/workflows/release-oci.yml@refs/tags/v3.87.47');
 		assert.deepEqual(Object.keys(bundle.source.lockSha256).sort(), [
 			'Dockerfile', 'composer.lock', 'docker/mariadb/Dockerfile', 'package-lock.json',
 			'resources/docker/release-contract-v1.json', 'symfony.lock'
@@ -120,7 +120,7 @@ test('release bundle binds source locks, exact platform manifests and trust iden
 		missingPlatform.manifests = missingPlatform.manifests.filter(manifest => manifest.platform.architecture !== 'arm64');
 		await writeFile(applicationIndex, JSON.stringify(missingPlatform));
 		const incomplete = releaseScript([
-			'bundle', '--tag', 'v3.87.46', '--revision', revision, '--created', created,
+			'bundle', '--tag', 'v3.87.47', '--revision', revision, '--created', created,
 			'--app-digest', digest('a'), '--app-index', applicationIndex,
 			'--database-digest', digest('b'), '--database-index', databaseIndex,
 			'--output', bundlePath
@@ -135,7 +135,7 @@ test('release bundle binds source locks, exact platform manifests and trust iden
 test('wrong tag and incomplete lock identity fail before a release build', () => {
 	const wrongTag = releaseScript(['source', '--tag', 'v3.82.2', '--revision', revision, '--created', created]);
 	assert.notEqual(wrongTag.status, 0);
-	assert.match(wrongTag.stderr, /Release tag must be exactly v3\.87\.46/);
+	assert.match(wrongTag.stderr, /Release tag must be exactly v3\.87\.47/);
 	assert.match(workflow, /Install exactly locked dependencies[\s\S]*npm ci --ignore-scripts[\s\S]*composer install/);
 	assert.match(workflow, /composer validate --strict[\s\S]*composer audit --locked[\s\S]*npm run security:check[\s\S]*npm run vendor:check[\s\S]*npm test[\s\S]*lint:container/);
 });
@@ -167,7 +167,7 @@ test('online verification gates atomic Compose configuration on signature and pl
 		await writeFile(applicationIndex, JSON.stringify(index(digest('1'), digest('2'))));
 		await writeFile(databaseIndex, JSON.stringify(index(digest('5'), digest('6'))));
 		const createdBundle = releaseScript([
-			'bundle', '--tag', 'v3.87.46', '--revision', revision, '--created', created,
+			'bundle', '--tag', 'v3.87.47', '--revision', revision, '--created', created,
 			'--app-digest', digest('a'), '--app-index', applicationIndex,
 			'--database-digest', digest('b'), '--database-index', databaseIndex,
 			'--output', bundlePath
@@ -210,7 +210,7 @@ case "$1" in verify|verify-blob) exit 0 ;; *) exit 2 ;; esac
 		assert.equal(configured.status, 0, configured.stderr);
 		const selected = await readFile(envPath, 'utf8');
 		assert.match(selected, /^YENDA_URL=https:\/\/research\.example\.org$/m);
-		assert.match(selected, /^YENDA_IMAGE_TAG=3\.87\.46$/m);
+		assert.match(selected, /^YENDA_IMAGE_TAG=3\.87\.47$/m);
 		assert.match(selected, new RegExp(`^YENDA_APPLICATION_DIGEST_SUFFIX=@${digest('a')}$`, 'm'));
 		assert.equal((selected.match(/^YENDA_IMAGE_TAG=/gm) ?? []).length, 1);
 

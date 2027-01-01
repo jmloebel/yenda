@@ -8,6 +8,7 @@ import YLEditorGUI from '../../public/js/gui/YLEditorGUI.js';
 import YLServiceManager from '../../public/js/YLServiceManager.js';
 import InMemoryPeTALManager from './helpers/InMemoryPeTALManager.js';
 import {installBrowserDOMGlobals} from './helpers/browserDOM.js';
+import {publicationDOM} from './helpers/publication-dom.js';
 import {XML_IMPORT_FORMATS} from '../../public/js/util/XMLImportInspector.js';
 import {setUILocale, t} from '../../public/js/util/Localization.js';
 
@@ -117,6 +118,35 @@ test('a successful import stays in its captured project and releases the operati
 	assert.equal(calls.released, 1);
 	assert.equal(panel._importBusy, false);
 	assert.equal(panel._importRun, null);
+});
+
+test('only a change after the last check asks for a new one, not the import itself', async context => {
+	const dom = publicationDOM(), previous = globalThis.$;
+	globalThis.$ = dom.window.jQuery;
+	context.after(() => { globalThis.$ = previous; dom.window.close(); setUILocale('de', {persist: false}); });
+	setUILocale('en', {persist: false});
+	const {panel} = panelFixture();
+	// Use the panel's own drawing code.
+	delete panel._renderImportState;
+	delete panel._setImportBusy;
+	panel._renderSummary = () => {};
+	panel._ui = Object.fromEntries(['importFormat', 'importPermissionPill', 'importSelection', 'importResults', 'importStatus']
+		.map(name => [name, $('<div></div>')]));
+	const asksForCheck = () => panel._ui.importResults.text().includes(t('export.import.issue.projectChanged'));
+
+	panel.markStale();
+	assert.equal(asksForCheck(), true, 'project changed between check and import');
+
+	panel._importInspectionStale = false;
+	assert.equal(await panel.executeImportSelection(), true);
+	assert.equal(panel._ui.importStatus.text(), t('export.import.status.completed'));
+	assert.equal(asksForCheck(), false, 'import finished');
+	assert.equal(panel._canExecuteImport(), false, 'a second import still needs a new check');
+
+	await panel.analyzeImportSelection();
+	assert.equal(asksForCheck(), false, 'checked again');
+	panel.markStale();
+	assert.equal(asksForCheck(), true, 'project changed after the new check');
 });
 
 test('a changed file during the save decision stops safely without leaving the panel busy', async () => {

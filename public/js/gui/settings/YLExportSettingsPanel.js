@@ -46,6 +46,7 @@ export default class YLExportSettingsPanel {
 		this._importProjectState = null;
 		this._importProgressMessage = '';
 		this._importInspectionStale = false;
+		this._importedInspection = null;
 		this._initUI();
 		this.updateLanguage();
 	}
@@ -623,6 +624,7 @@ export default class YLExportSettingsPanel {
 			});
 			scope.assertCurrent();
 			this._importExecution = execution;
+			this._importedInspection = inspection;
 			const projectState = await this._inspectProjectImportState();
 			scope.assertCurrent();
 			this._importProjectState = projectState;
@@ -1168,7 +1170,7 @@ export default class YLExportSettingsPanel {
 		this._ui.importResults.append(this._buildImportProjectStateCard(this._importProjectState, inspection));
 		if ( Array.isArray(inspection.summaryCounts) && inspection.summaryCounts.length > 0 ) this._ui.importResults.append(this._buildImportCountsCard(inspection.summaryCounts));
 		if ( this._shouldRenderAssetCard(inspection) ) this._ui.importResults.append(this._buildImportAssetsCard(inspection));
-		if ( hasBlockers || hasWarnings || this._importInspectionStale ) this._ui.importResults.append(this._buildImportIssuesCard(inspection));
+		if ( hasBlockers || hasWarnings || this._shouldAskForNewCheck() ) this._ui.importResults.append(this._buildImportIssuesCard(inspection));
 	}
 
 	_buildImportExecutionCard(execution) {
@@ -1273,12 +1275,17 @@ export default class YLExportSettingsPanel {
 		return this._buildSimpleImportList(title, items);
 	}
 
+	// A finished import always outdates its own check, so only later checks ask to be repeated.
+	_shouldAskForNewCheck() {
+		return !!this._importInspectionStale && this._importInspection !== this._importedInspection;
+	}
+
 	_buildImportIssuesCard(inspection) {
 		let card = $('<section class="export-settings-import-result-card"></section>');
 		card.append($('<div class="export-settings-import-result-title"></div>').text(t('export.import.results.issues')));
 		let sections = $('<div class="export-settings-import-issue-sections"></div>');
 
-		if ( this._importInspectionStale ) {
+		if ( this._shouldAskForNewCheck() ) {
 			sections.append(this._buildSimpleImportList(t('export.import.issues.projectChanged'), [{text: t('export.import.issue.projectChanged'), tone: 'warning'}]));
 		}
 		if ( Array.isArray(inspection.blockingIssues) && inspection.blockingIssues.length > 0 ) sections.append(this._buildSimpleImportList(t('export.import.issues.blockers'), this._localizeInspectionMessages(inspection.blockingIssueDetails, inspection.blockingIssues, 'danger')));

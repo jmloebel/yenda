@@ -1,6 +1,6 @@
 {
   "profile": "yenda-docker-qualification-contract-v1",
-  "release": {"version": "3.87.46", "build": 393},
+  "release": {"version": "3.87.47", "build": 394},
   "architectures": ["amd64", "arm64"],
   "minimumVersions": {
     "dockerEngine": "29.7.2",

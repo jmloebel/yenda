@@ -1,0 +1,77 @@
+-- Reviewed additive schema profile: yenda-research-assistance-v1.
+-- Apply only through the confirmation-gated app:research-assistance:schema
+-- command after a verified database backup.
+CREATE TABLE `yenda_assistance_project_task` (
+  `project_id` BIGINT NOT NULL,
+  `task_code` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `schema_version` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  `provider_profile_id` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `enabled_at` BIGINT NOT NULL,
+  `enabled_by_user_id` BIGINT NULL,
+  `updated_at` BIGINT NOT NULL,
+  `updated_by_user_id` BIGINT NULL,
+  PRIMARY KEY (`project_id`, `task_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='yenda-research-assistance-v1:project-task';
+
+CREATE TABLE `yenda_assistance_suggestion` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `schema_version` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  `suggestion_uuid` BINARY(16) NOT NULL,
+  `project_id` BIGINT NOT NULL,
+  `requested_by_user_id` BIGINT NOT NULL,
+  `task_code` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `provider_class` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `provider_profile_id` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `policy_id` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `generator_name` VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `generator_version` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `generator_digest` BINARY(32) NOT NULL,
+  `lifecycle_state` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `source_type` VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `source_id` BIGINT NOT NULL,
+  `source_uuid` BINARY(16) NOT NULL,
+  `source_fingerprint` BINARY(32) NOT NULL,
+  `target_type` VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `target_id` BIGINT NOT NULL,
+  `target_uuid` BINARY(16) NOT NULL,
+  `target_record_id` BIGINT NULL,
+  `target_key` VARCHAR(255) NULL,
+  `target_language` VARCHAR(35) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  `target_before_fingerprint` BINARY(32) NOT NULL,
+  `proposal_media_type` VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `proposal_digest` BINARY(32) NOT NULL,
+  `proposal_payload` MEDIUMTEXT NOT NULL,
+  `evidence_payload` TEXT NOT NULL,
+  `requested_at` BIGINT NOT NULL,
+  `started_at` BIGINT NULL,
+  `ready_at` BIGINT NULL,
+  `expires_at` BIGINT NOT NULL,
+  `decided_at` BIGINT NULL,
+  `decided_by_user_id` BIGINT NULL,
+  `corrected` TINYINT(1) NOT NULL DEFAULT 0,
+  `final_value_digest` BINARY(32) NULL,
+  `adoption_token_digest` BINARY(32) NULL,
+  `adoption_expires_at` BIGINT NULL,
+  `applied_at` BIGINT NULL,
+  `failure_code` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UNIQ_yenda_assistance_suggestion_uuid` (`suggestion_uuid`),
+  KEY `IDX_yenda_assistance_requester_state` (`project_id`, `requested_by_user_id`, `lifecycle_state`),
+  KEY `IDX_yenda_assistance_target_state` (`project_id`, `target_type`, `target_id`, `lifecycle_state`),
+  KEY `IDX_yenda_assistance_state_expiry` (`lifecycle_state`, `expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='yenda-research-assistance-v1:suggestion';
+
+CREATE TABLE `yenda_assistance_event` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `schema_version` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  `suggestion_id` BIGINT UNSIGNED NOT NULL,
+  `occurred_at` BIGINT NOT NULL,
+  `actor_user_id` BIGINT NULL,
+  `event_code` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `state_before` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  `state_after` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `reason_code` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  PRIMARY KEY (`id`),
+  KEY `IDX_yenda_assistance_event_suggestion` (`suggestion_id`, `occurred_at`),
+  CONSTRAINT `FK_yenda_assistance_event_suggestion` FOREIGN KEY (`suggestion_id`) REFERENCES `yenda_assistance_suggestion` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='yenda-research-assistance-v1:event';

@@ -1,0 +1,284 @@
+#!/bin/sh
+set -eu
+
+data=${1:-/data}
+app_uid=10001
+app_gid=10001
+db_uid=10002
+db_gid=10002
+
+fail() { echo "Yenda bootstrap refused unsafe persistent state: $*" >&2; exit 78; }
+
+[ -d "$data" ] || fail "$data must be an existing directory"
+[ ! -L "$data" ] || fail "$data must not be a symlink"
+root_mode=$(stat -c %a "$data")
+[ $((0$root_mode & 0022)) -eq 0 ] || fail "$data must not be writable by group or other users"
+
+lock="$data/.bootstrap.lock"
+exec 9>"$lock" || fail "cannot open the bootstrap lock"
+flock -x 9 || fail "cannot acquire the bootstrap lock"
+
+for interrupted_operation in "$data/.operation.json" "$data/.restore-transaction.json"; do
+    [ ! -e "$interrupted_operation" ] || fail "an interrupted coordinated data operation is present; run bin/yenda-docker recover with its backup ID before startup"
+done
+
+ownership_probe="$data/.ownership-probe-$$"
+(umask 077; printf x > "$ownership_probe") || fail "cannot test persistent ownership semantics"
+chown "$app_uid:$app_gid" "$ownership_probe" || fail "cannot test persistent ownership semantics"
+if [ "$(stat -c %u:%g "$ownership_probe")" = "$app_uid:$app_gid" ]; then
+    virtualized_bind=0
+else
+    virtualized_bind=1
+fi
+rm -f "$ownership_probe" || fail "cannot clear persistent ownership probe"
+
+identity_matches() {
+    identity_path=$1 identity_uid=$2 identity_gid=$3
+    [ "$(stat -c %u:%g "$identity_path")" = "$identity_uid:$identity_gid" ]
+}
+
+directory_identity_acceptable() {
+    identity_path=$1 identity_uid=$2 identity_gid=$3
+    if identity_matches "$identity_path" "$identity_uid" "$identity_gid"; then return; fi
+    [ "$virtualized_bind" -eq 1 ] || return 1
+    setpriv --reuid="$identity_uid" --regid="$identity_gid" --clear-groups \
+        sh -ec 'test -r "$1" && test -w "$1" && test -x "$1"' sh "$identity_path"
+}
+
+file_identity_acceptable() {
+    identity_path=$1 identity_uid=$2 identity_gid=$3
+    if identity_matches "$identity_path" "$identity_uid" "$identity_gid"; then return; fi
+    [ "$virtualized_bind" -eq 1 ] || return 1
+    setpriv --reuid="$identity_uid" --regid="$identity_gid" --clear-groups test -r "$identity_path"
+}
+
+# Native Linux bind mounts persist root chown normally. Docker Desktop and
+# compatible virtualized bind mounts can instead report success while retaining
+# 0:0. Creating an empty entry as its final service identity is reliable there.
+create_directory_as() {
+    path=$1 uid=$2 gid=$3 mode=$4
+    install -d -m "$mode" -o "$uid" -g "$gid" "$path" || fail "cannot create $path"
+    if identity_matches "$path" "$uid" "$gid"; then return; fi
+    rmdir "$path" || fail "cannot replace empty $path for this Docker filesystem"
+    setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+        install -d -m "$mode" "$path" || fail "cannot create $path as service identity $uid:$gid"
+    directory_identity_acceptable "$path" "$uid" "$gid" || fail "$path cannot preserve service access for identity $uid:$gid on this Docker filesystem"
+}
+
+write_stdin_as() {
+    path=$1 uid=$2 gid=$3 mode=$4
+    temporary="$path.identity-$$"
+    trap 'rm -f "$temporary"' EXIT HUP INT TERM
+    if [ "$virtualized_bind" -eq 1 ]; then
+        setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+            sh -ec 'umask 077; cat > "$1"; chmod "$2" "$1"; mv "$1" "$3"' sh "$temporary" "$mode" "$path" \
+            || fail "cannot stage $path as service identity $uid:$gid"
+    else
+        (umask 077; cat > "$temporary") || fail "cannot stage $path"
+        chown "$uid:$gid" "$temporary" && chmod "$mode" "$temporary" || fail "cannot protect staged $path"
+        mv "$temporary" "$path" || fail "cannot publish $path"
+    fi
+    file_identity_acceptable "$path" "$uid" "$gid" || fail "$path cannot preserve service access for identity $uid:$gid on this Docker filesystem"
+    trap - EXIT HUP INT TERM
+}
+
+prepare_namespace() {
+    path=$1
+    [ ! -L "$path" ] || fail "$path must not be a symlink"
+    if [ ! -e "$path" ]; then install -d -m 0700 "$path" || fail "cannot create $path"; fi
+    [ -d "$path" ] || fail "$path must be a directory"
+    mode=$(stat -c %a "$path")
+    [ $((0$mode & 0022)) -eq 0 ] || fail "$path must not be writable by group or other users"
+}
+
+preclaim_repair_allowed() {
+    state="$data/application-state/installation/state.json"
+    if [ -e "$state" ]; then
+        [ -f "$state" ] && [ ! -L "$state" ] || return 1
+        phase=$(php -r '$d=json_decode((string)file_get_contents($argv[1]),true); echo is_array($d)?($d["state"]??""):"";' "$state") || return 1
+        case "$phase" in UNPROVISIONED|CLAIMABLE) ;; *) return 1 ;; esac
+    fi
+    for tree in "$data/database" "$data/media" "$data/publications"; do
+        if [ -d "$tree" ]; then
+            [ -z "$(find "$tree" -mindepth 1 -print -quit)" ] || return 1
+        elif [ -e "$tree" ]; then
+            return 1
+        fi
+    done
+}
+
+reframe_preclaim_directory() {
+    path=$1 uid=$2 gid=$3
+    preclaim_repair_allowed || return 1
+    saved="$path.preclaim-$$"
+    [ ! -e "$saved" ] || fail "cannot stage pre-claim directory repair for $path"
+    mv "$path" "$saved" || fail "cannot stage pre-claim directory $path"
+    create_directory_as "$path" "$uid" "$gid" 0700
+    for entry in "$saved"/* "$saved"/.[!.]* "$saved"/..?*; do
+        [ -e "$entry" ] || continue
+        [ ! -L "$entry" ] || fail "pre-claim directory $path contains a symlink"
+        mv "$entry" "$path/" || fail "cannot preserve pre-claim entry in $path"
+    done
+    rmdir "$saved" || fail "cannot finish pre-claim directory repair for $path"
+}
+
+prepare_leaf() {
+    path=$1 uid=$2 gid=$3
+    [ ! -L "$path" ] || fail "$path must not be a symlink"
+    if [ ! -e "$path" ]; then
+        create_directory_as "$path" "$uid" "$gid" 0700
+        return
+    fi
+    [ -d "$path" ] || fail "$path must be a directory"
+    if [ -z "$(find "$path" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+        chown "$uid:$gid" "$path" && chmod 0700 "$path" || fail "cannot prepare empty $path"
+        if ! identity_matches "$path" "$uid" "$gid"; then
+            rmdir "$path" || fail "cannot replace empty $path for this Docker filesystem"
+            create_directory_as "$path" "$uid" "$gid" 0700
+        fi
+        return
+    fi
+    actual_uid=$(stat -c %u "$path") actual_gid=$(stat -c %g "$path") actual_mode=$(stat -c %a "$path")
+    if [ "$actual_uid:$actual_gid" != "$uid:$gid" ] && ! directory_identity_acceptable "$path" "$uid" "$gid"; then
+        reframe_preclaim_directory "$path" "$uid" "$gid" || fail "$path requires owner $uid:$gid (found $actual_uid:$actual_gid)"
+        actual_mode=$(stat -c %a "$path")
+    fi
+    case "$actual_mode" in 700|750) ;; *) fail "$path requires private mode 0700 or 0750 (found $actual_mode)" ;; esac
+}
+
+prepare_namespace "$data/application-state"
+prepare_leaf "$data/database" "$db_uid" "$db_gid"
+prepare_leaf "$data/media" "$app_uid" "$app_gid"
+prepare_leaf "$data/publications" "$app_uid" "$app_gid"
+prepare_leaf "$data/backups" "$app_uid" "$app_gid"
+
+for leaf in installation sessions browser-session-revocations browser-mfa browser-passkeys account-recovery-tokens account-security-events browser-notification-tokens security-rate-limits legacy-notifications legacy-export-jobs publication-preview-jobs research-search; do
+    prepare_leaf "$data/application-state/$leaf" "$app_uid" "$app_gid"
+done
+prepare_namespace "$data/application-state/operational"
+for leaf in assurance status incidents logs; do
+    prepare_leaf "$data/application-state/operational/$leaf" "$app_uid" "$app_gid"
+done
+
+prepare_leaf "$data/secrets" 0 0
+prepare_leaf "$data/secrets/application" "$app_uid" "$app_gid"
+prepare_leaf "$data/secrets/database" "$db_uid" "$db_gid"
+prepare_leaf "$data/secrets/setup-web" "$app_uid" "$app_gid"
+prepare_leaf "$data/secrets/setup-worker" "$app_uid" "$app_gid"
+# The app-owned directory lets the setup worker destroy this source secret;
+# its database-owned 0400 file remains readable only by MariaDB.
+prepare_leaf "$data/secrets/setup-database" "$app_uid" "$db_gid"
+chmod 0750 "$data/secrets/setup-database" || fail "cannot protect setup database secret directory"
+prepare_leaf "$data/secrets/operations" "$app_uid" "$app_gid"
+
+validate_secret() {
+    path=$1 uid=$2 gid=$3 format=${4:-hex}
+    [ -f "$path" ] && [ ! -L "$path" ] || fail "$path must be a regular secret file"
+    file_identity_acceptable "$path" "$uid" "$gid" || fail "$path has the wrong owner or is inaccessible to its service identity"
+    [ "$(stat -c %a "$path")" = 400 ] || fail "$path must have mode 0400"
+    size=$(wc -c < "$path")
+    if [ "$format" = base64 ]; then
+        [ "$size" -eq 44 ] && LC_ALL=C grep -Eq '^[A-Za-z0-9+/]{43}=$' "$path" || fail "$path has an invalid base64 secret shape"
+    else
+        [ "$size" -eq 64 ] && LC_ALL=C grep -Eq '^[0-9a-f]{64}$' "$path" || fail "$path has an invalid hexadecimal secret shape"
+    fi
+}
+
+repair_preclaim_secret_identity() {
+    path=$1 uid=$2 gid=$3 mode=${4:-0400}
+    preclaim_repair_allowed || return 1
+    temporary="$path.repair-$$"
+    trap 'rm -f "$temporary"' EXIT HUP INT TERM
+    # Root opens the private source before setpriv; unchanged bytes go only to
+    # a replacement created under the final service identity.
+    setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+        sh -ec 'umask 077; cat > "$1"; chmod "$2" "$1"; mv "$1" "$3"' sh "$temporary" "$mode" "$path" < "$path" \
+        || fail "cannot preserve pre-claim secret identity for $path"
+    file_identity_acceptable "$path" "$uid" "$gid" || fail "$path cannot preserve service access for identity $uid:$gid on this Docker filesystem"
+    trap - EXIT HUP INT TERM
+}
+
+create_secret() {
+    path=$1 uid=$2 gid=$3 format=${4:-hex}
+    if [ -e "$path" ]; then
+        if ! file_identity_acceptable "$path" "$uid" "$gid"; then
+            repair_preclaim_secret_identity "$path" "$uid" "$gid" || fail "$path has the wrong owner"
+        fi
+        validate_secret "$path" "$uid" "$gid" "$format"
+        return
+    fi
+    if [ "$format" = base64 ]; then
+        php -r 'echo base64_encode(random_bytes(32));' | write_stdin_as "$path" "$uid" "$gid" 0400
+    else
+        php -r 'echo bin2hex(random_bytes(32));' | write_stdin_as "$path" "$uid" "$gid" 0400
+    fi
+    validate_secret "$path" "$uid" "$gid" "$format"
+}
+
+copy_secret() {
+    source=$1 target=$2 uid=$3 gid=$4
+    if [ ! -e "$target" ]; then
+        write_stdin_as "$target" "$uid" "$gid" 0400 < "$source"
+    elif ! file_identity_acceptable "$target" "$uid" "$gid"; then
+        repair_preclaim_secret_identity "$target" "$uid" "$gid" || fail "$target has the wrong owner"
+    fi
+    validate_secret "$target" "$uid" "$gid" hex
+    cmp -s "$source" "$target" || fail "secret copies disagree for $target"
+}
+
+create_secret "$data/secrets/application/app-secret" "$app_uid" "$app_gid"
+create_secret "$data/secrets/application/password-rollback-key" "$app_uid" "$app_gid" base64
+create_secret "$data/secrets/application/browser-mfa-key" "$app_uid" "$app_gid" base64
+create_secret "$data/secrets/application/passkey-key" "$app_uid" "$app_gid" base64
+create_secret "$data/secrets/database/root-password" "$db_uid" "$db_gid"
+create_secret "$data/secrets/database/runtime-password" "$db_uid" "$db_gid"
+create_secret "$data/secrets/database/maintenance-password" "$db_uid" "$db_gid"
+
+app_db="$data/secrets/application/database-password"
+db_runtime="$data/secrets/database/runtime-password"
+if [ ! -e "$app_db" ]; then
+    write_stdin_as "$app_db" "$app_uid" "$app_gid" 0400 < "$db_runtime"
+elif ! file_identity_acceptable "$app_db" "$app_uid" "$app_gid"; then
+    repair_preclaim_secret_identity "$app_db" "$app_uid" "$app_gid" || fail "$app_db has the wrong owner"
+fi
+validate_secret "$app_db" "$app_uid" "$app_gid" hex
+cmp -s "$app_db" "$db_runtime" || fail "database secret copies disagree"
+
+installation="$data/application-state/installation"
+create_secret "$installation/installation-id" "$app_uid" "$app_gid"
+state="$installation/state.json"
+if [ ! -e "$state" ]; then
+    printf '%s\n' '{"profile":"yenda-docker-installation-state-v1","state":"UNPROVISIONED"}' \
+        | write_stdin_as "$state" "$app_uid" "$app_gid" 0600
+elif ! file_identity_acceptable "$state" "$app_uid" "$app_gid"; then
+    repair_preclaim_secret_identity "$state" "$app_uid" "$app_gid" 0600 || fail "installation state is unsafe"
+fi
+[ -f "$state" ] && [ ! -L "$state" ] && file_identity_acceptable "$state" "$app_uid" "$app_gid" || fail "installation state is unsafe"
+[ "$(stat -c %a "$state")" = 600 ] || fail "installation state must have mode 0600"
+[ "$(wc -c < "$state")" -le 4096 ] || fail "installation state is oversized"
+
+installation_state=$(php -r '$state=json_decode((string)file_get_contents($argv[1]), true); $name=is_array($state)?($state["state"]??null):null; if (!is_string($name)) exit(1); echo $name;' "$state") || fail "installation state JSON is invalid"
+case "$installation_state" in
+    UNPROVISIONED|CLAIMABLE|PROVISIONING|READY|RECOVERY_REQUIRED|INCOMPATIBLE) ;;
+    *) fail "installation state name is invalid" ;;
+esac
+
+copy_secret "$data/secrets/database/maintenance-password" "$data/secrets/operations/database-password" "$app_uid" "$app_gid"
+
+if [ "$installation_state" != READY ]; then
+    create_secret "$data/secrets/setup-database/setup-password" "$db_uid" "$db_gid"
+    create_secret "$data/secrets/setup-web/request-signing-key" "$app_uid" "$app_gid"
+    create_secret "$data/secrets/setup-web/remote-proof" "$app_uid" "$app_gid"
+    copy_secret "$data/secrets/setup-web/request-signing-key" "$data/secrets/setup-worker/request-signing-key" "$app_uid" "$app_gid"
+    copy_secret "$data/secrets/setup-database/setup-password" "$data/secrets/setup-worker/database-password" "$app_uid" "$app_gid"
+else
+    for secret in "$data/secrets/setup-web/request-signing-key" "$data/secrets/setup-web/remote-proof" "$data/secrets/setup-worker/request-signing-key" "$data/secrets/setup-worker/database-password" "$data/secrets/setup-database/setup-password"; do
+        if [ "$secret" = "$data/secrets/setup-database/setup-password" ] && [ -e "$secret" ]; then
+            validate_secret "$secret" "$db_uid" "$db_gid" hex
+            continue
+        fi
+        [ ! -e "$secret" ] || validate_secret "$secret" "$app_uid" "$app_gid" hex
+    done
+fi
+
+echo 'Yenda persistent bootstrap is ready; no schema or research data was changed.'

@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+
+healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 || exit 1
+[ -f /run/yenda-secrets/root-password ] && [ -r /run/yenda-secrets/root-password ] || exit 1
+
+export MYSQL_PWD="$(tr -d '\r\n' < /run/yenda-secrets/root-password)"
+runtime_grants=$(mariadb --batch --skip-column-names --user=root --database=mysql \
+    --execute="SHOW GRANTS FOR 'yenda_runtime'@'%';" 2>/dev/null) || exit 1
+setup_grants=$(mariadb --batch --skip-column-names --user=root --database=mysql \
+    --execute="SHOW GRANTS FOR 'yenda_setup'@'%';" 2>/dev/null) || setup_grants=''
+maintenance_grants=$(mariadb --batch --skip-column-names --user=root --database=mysql \
+    --execute="SHOW GRANTS FOR 'yenda_maintenance'@'%';" 2>/dev/null) || exit 1
+
+printf '%s\n' "$runtime_grants" | grep -Fq 'GRANT USAGE ON *.*' || exit 1
+printf '%s\n' "$runtime_grants" | grep -Fq 'GRANT SELECT, INSERT, UPDATE, DELETE ON `yenda`.*' || exit 1
+printf '%s\n' "$runtime_grants" | grep -Eq 'ALL PRIVILEGES|GRANT OPTION|CREATE|ALTER|DROP|INDEX|REFERENCES|TRIGGER|EVENT|EXECUTE' && exit 1
+printf '%s\n' "$maintenance_grants" | grep -Fq 'GRANT ALL PRIVILEGES ON `yenda`.*' || exit 1
+printf '%s\n' "$maintenance_grants" | grep -Fq 'GRANT OPTION' && exit 1
+
+base_tables=$(mariadb --batch --skip-column-names --user=root --database=information_schema \
+    --execute="SELECT COUNT(*) FROM TABLES WHERE TABLE_SCHEMA='yenda' AND TABLE_NAME IN ('yluser','ylproject');" 2>/dev/null) || exit 1
+case "$base_tables" in
+    0)
+        printf '%s\n' "$setup_grants" | grep -Fq 'GRANT ALL PRIVILEGES ON `yenda`.*' || exit 1
+        printf '%s\n' "$setup_grants" | grep -Fq 'GRANT CREATE USER ON *.*' || exit 1
+        ;;
+    2)
+        seeded=$(mariadb --batch --skip-column-names --user=root --database=yenda \
+            --execute="SELECT (SELECT COUNT(*) FROM yluser), (SELECT COUNT(*) FROM ylproject);" 2>/dev/null) || exit 1
+        users=${seeded%%[[:space:]]*}
+        projects=${seeded##*[[:space:]]}
+        if [ "$users" -ge 1 ] && [ "$projects" -ge 1 ]; then
+            [ -z "$setup_grants" ] || exit 1
+        else
+            printf '%s\n' "$setup_grants" | grep -Fq 'GRANT ALL PRIVILEGES ON `yenda`.*' || exit 1
+        fi
+        ;;
+    *) exit 1 ;;
+esac
+
+unset MYSQL_PWD
+
+exit 0

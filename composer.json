@@ -1,0 +1,93 @@
+{
+    "name": "bitgilde/yenda-php-api",
+    "description": "Symfony service and browser client for the Yenda legacy-compatible knowledge platform.",
+    "type": "project",
+    "license": "Apache-2.0",
+    "authors": [
+        {"name": "Jens-Martin Loebel", "homepage": "https://github.com/jmloebel", "role": "Author and maintainer"},
+        {"name": "Heinz-Günter Kuper", "homepage": "https://github.com/hgkuper", "role": "Author and maintainer"}
+    ],
+    "require": {
+        "php": "^8.4.1",
+        "ext-ctype": "*",
+        "ext-iconv": "*",
+        "ext-openssl": "*",
+        "ext-pcntl": "*",
+        "amphp/http-server-router": "^2.0",
+        "amphp/websocket-server": "^4.0",
+        "doctrine/doctrine-bundle": "^3.2",
+        "doctrine/doctrine-migrations-bundle": "^4.0",
+        "doctrine/orm": "^3.6",
+        "endroid/qr-code": "^6.0",
+        "phpdocumentor/reflection-docblock": "^6.0",
+        "phpstan/phpdoc-parser": "^2.3",
+        "ramsey/uuid": "^4.9",
+        "symfony/console": "8.1.*",
+        "symfony/dotenv": "8.1.*",
+        "symfony/flex": "^2.11",
+        "symfony/framework-bundle": "8.1.*",
+        "symfony/lock": "8.1.*",
+        "symfony/mailer": "8.1.*",
+        "symfony/mime": "8.1.*",
+        "symfony/property-access": "8.1.*",
+        "symfony/property-info": "8.1.*",
+        "symfony/rate-limiter": "8.1.*",
+        "symfony/runtime": "8.1.*",
+        "symfony/serializer": "8.1.*",
+        "symfony/yaml": "8.1.*",
+        "web-auth/webauthn-lib": "^5.3"
+    },
+    "require-dev": {
+        "symfony/maker-bundle": "^1.67"
+    },
+    "config": {
+        "allow-plugins": {
+            "symfony/flex": true,
+            "symfony/runtime": true
+        },
+        "platform": {
+            "php": "8.4.1"
+        },
+        "sort-packages": true
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Tests\\": "tests/"
+        }
+    },
+    "replace": {
+        "symfony/polyfill-ctype": "*",
+        "symfony/polyfill-iconv": "*",
+        "symfony/polyfill-php72": "*",
+        "symfony/polyfill-php73": "*",
+        "symfony/polyfill-php74": "*",
+        "symfony/polyfill-php80": "*",
+        "symfony/polyfill-php81": "*"
+    },
+    "scripts": {
+        "auto-scripts": {
+            "cache:clear": "symfony-cmd",
+            "assets:install %PUBLIC_DIR%": "symfony-cmd"
+        },
+        "post-install-cmd": [
+            "@auto-scripts"
+        ],
+        "post-update-cmd": [
+            "@auto-scripts"
+        ]
+    },
+    "conflict": {
+        "symfony/symfony": "*"
+    },
+    "extra": {
+        "symfony": {
+            "allow-contrib": false,
+            "require": "8.1.*"
+        }
+    }
+}

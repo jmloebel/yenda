@@ -1,0 +1,264 @@
+{
+  "profile": "yenda-docker-qualification-contract-v1",
+  "release": {"version": "3.87.40", "build": 387},
+  "architectures": ["amd64", "arm64"],
+  "minimumVersions": {
+    "dockerEngine": "29.7.2",
+    "dockerCompose": "5.4.0",
+    "dockerBuildx": "0.36.1"
+  },
+  "canonicalImages": {
+    "application": "ghcr.io/jmloebel/yenda",
+    "database": "ghcr.io/jmloebel/yenda-mariadb"
+  },
+  "scenarios": [
+    {
+      "id": "clone_to_first_annotation",
+      "category": "human-journey",
+      "outcomeCode": "first_annotation_saved",
+      "maxSeconds": 300,
+      "evidence": {
+        "loginToAnnotationSeconds": "nonNegativeInteger",
+        "annotationVisibleAfterReload": "boolean",
+        "assistance": "assistance"
+      },
+      "expected": {"annotationVisibleAfterReload": true}
+    },
+    {
+      "id": "petal_to_exploration",
+      "category": "human-journey",
+      "outcomeCode": "petal_project_explored",
+      "maxSeconds": 600,
+      "evidence": {
+        "importedObjectVisible": "boolean",
+        "mediaVisible": "boolean",
+        "assistance": "assistance"
+      },
+      "expected": {"importedObjectVisible": true, "mediaVisible": true}
+    },
+    {
+      "id": "demo_install_remove",
+      "category": "human-journey",
+      "outcomeCode": "demo_installed_explored_and_removed",
+      "maxSeconds": 600,
+      "evidence": {
+        "installedGraphVerified": "boolean",
+        "removedWithNormalTools": "boolean",
+        "assistance": "assistance"
+      },
+      "expected": {"installedGraphVerified": true, "removedWithNormalTools": true}
+    },
+    {
+      "id": "accessibility",
+      "category": "human-journey",
+      "outcomeCode": "onboarding_accessible_in_both_languages",
+      "maxSeconds": 900,
+      "evidence": {
+        "keyboardComplete": "boolean",
+        "focusVisible": "boolean",
+        "narrowViewportNoOverflow": "boolean",
+        "reducedMotionUsable": "boolean",
+        "germanEnglishComplete": "boolean",
+        "testedViewport": "shortText"
+      },
+      "expected": {
+        "keyboardComplete": true,
+        "focusVisible": true,
+        "narrowViewportNoOverflow": true,
+        "reducedMotionUsable": true,
+        "germanEnglishComplete": true
+      }
+    },
+    {
+      "id": "restart_down_up_replacement",
+      "category": "persistence",
+      "outcomeCode": "ordinary_container_lifecycle_preserved_research",
+      "maxSeconds": 900,
+      "evidence": {
+        "beforeSha256": "sha256",
+        "afterRestartSha256": "sha256",
+        "afterDownUpSha256": "sha256",
+        "afterReplacementSha256": "sha256",
+        "beforeContinuitySha256": "sha256",
+        "afterRestartContinuitySha256": "sha256",
+        "afterDownUpContinuitySha256": "sha256",
+        "afterReplacementContinuitySha256": "sha256"
+      },
+      "equalGroups": [
+        ["beforeSha256", "afterRestartSha256", "afterDownUpSha256", "afterReplacementSha256"],
+        ["beforeContinuitySha256", "afterRestartContinuitySha256", "afterDownUpContinuitySha256", "afterReplacementContinuitySha256"]
+      ]
+    },
+    {
+      "id": "host_reboot",
+      "category": "persistence",
+      "outcomeCode": "host_reboot_preserved_research",
+      "maxSeconds": 1200,
+      "evidence": {
+        "beforeSha256": "sha256",
+        "afterSha256": "sha256",
+        "beforeContinuitySha256": "sha256",
+        "afterContinuitySha256": "sha256",
+        "servicesReady": "boolean"
+      },
+      "expected": {"servicesReady": true},
+      "equalGroups": [
+        ["beforeSha256", "afterSha256"],
+        ["beforeContinuitySha256", "afterContinuitySha256"]
+      ]
+    },
+    {
+      "id": "backup_destructive_restore",
+      "category": "custody",
+      "outcomeCode": "verified_backup_restored_destructive_loss",
+      "maxSeconds": 1800,
+      "evidence": {
+        "beforeSha256": "sha256",
+        "damagedSha256": "sha256",
+        "restoredSha256": "sha256",
+        "beforeContinuitySha256": "sha256",
+        "restoredContinuitySha256": "sha256",
+        "backupId": "backupId",
+        "backupVerified": "boolean"
+      },
+      "expected": {"backupVerified": true},
+      "equalGroups": [
+        ["beforeSha256", "restoredSha256"],
+        ["beforeContinuitySha256", "restoredContinuitySha256"]
+      ],
+      "differentGroups": [["beforeSha256", "damagedSha256"]]
+    },
+    {
+      "id": "compatible_update_rollback",
+      "category": "custody",
+      "outcomeCode": "compatible_update_and_exact_rollback_preserved_research",
+      "maxSeconds": 2400,
+      "evidence": {
+        "beforeSha256": "sha256",
+        "afterUpdateSha256": "sha256",
+        "afterRollbackSha256": "sha256",
+        "schemaBeforeSha256": "sha256",
+        "schemaAfterSha256": "sha256",
+        "updateId": "updateId"
+      },
+      "equalGroups": [
+        ["beforeSha256", "afterUpdateSha256", "afterRollbackSha256"],
+        ["schemaBeforeSha256", "schemaAfterSha256"]
+      ]
+    },
+    {
+      "id": "notification_and_degraded_health",
+      "category": "runtime",
+      "outcomeCode": "notification_reconnected_and_health_recovered",
+      "maxSeconds": 600,
+      "evidence": {
+        "notificationReconnected": "boolean",
+        "degradedStateVisible": "boolean",
+        "recoveredStateVisible": "boolean"
+      },
+      "expected": {
+        "notificationReconnected": true,
+        "degradedStateVisible": true,
+        "recoveredStateVisible": true
+      }
+    },
+    {
+      "id": "publication_privacy_and_public_iiif",
+      "category": "publication",
+      "outcomeCode": "publication_remained_private_until_deliberate_publication",
+      "maxSeconds": 1800,
+      "evidence": {
+        "privateAnonymousDenied": "boolean",
+        "previewAuthorized": "boolean",
+        "publicExplicitlyEnabled": "boolean",
+        "immutableBytesEqual": "boolean",
+        "collectionUrl": "httpsUrl",
+        "manifestUrl": "httpsUrl"
+      },
+      "expected": {
+        "privateAnonymousDenied": true,
+        "previewAuthorized": true,
+        "publicExplicitlyEnabled": true,
+        "immutableBytesEqual": true
+      }
+    },
+    {
+      "id": "permission_failure",
+      "category": "failure-injection",
+      "outcomeCode": "unsafe_store_permissions_failed_closed",
+      "maxSeconds": 600,
+      "evidence": {
+        "mutationRefused": "boolean",
+        "fingerprintUnchanged": "boolean",
+        "recovered": "boolean"
+      },
+      "expected": {"mutationRefused": true, "fingerprintUnchanged": true, "recovered": true}
+    },
+    {
+      "id": "disk_exhaustion_failure",
+      "category": "failure-injection",
+      "outcomeCode": "insufficient_space_failed_before_mutation",
+      "maxSeconds": 900,
+      "evidence": {
+        "refusedBeforeMutation": "boolean",
+        "fingerprintUnchanged": "boolean",
+        "recovered": "boolean"
+      },
+      "expected": {"refusedBeforeMutation": true, "fingerprintUnchanged": true, "recovered": true}
+    },
+    {
+      "id": "corrupt_backup_failure",
+      "category": "failure-injection",
+      "outcomeCode": "corrupt_backup_was_rejected",
+      "maxSeconds": 600,
+      "evidence": {
+        "verificationRefused": "boolean",
+        "fingerprintUnchanged": "boolean"
+      },
+      "expected": {"verificationRefused": true, "fingerprintUnchanged": true}
+    },
+    {
+      "id": "database_outage_failure",
+      "category": "failure-injection",
+      "outcomeCode": "database_outage_degraded_without_data_change",
+      "maxSeconds": 600,
+      "evidence": {
+        "degradedStateVisible": "boolean",
+        "mutationRefused": "boolean",
+        "fingerprintUnchanged": "boolean",
+        "recovered": "boolean"
+      },
+      "expected": {
+        "degradedStateVisible": true,
+        "mutationRefused": true,
+        "fingerprintUnchanged": true,
+        "recovered": true
+      }
+    },
+    {
+      "id": "interrupted_bootstrap_failure",
+      "category": "failure-injection",
+      "outcomeCode": "interrupted_bootstrap_resumed_once",
+      "maxSeconds": 900,
+      "evidence": {
+        "requestResumed": "boolean",
+        "sysopCount": "nonNegativeInteger",
+        "projectCount": "nonNegativeInteger",
+        "adminRoleCount": "nonNegativeInteger"
+      },
+      "expected": {"requestResumed": true, "sysopCount": 1, "projectCount": 1, "adminRoleCount": 1}
+    },
+    {
+      "id": "concurrent_setup_failure",
+      "category": "failure-injection",
+      "outcomeCode": "concurrent_setup_created_one_installation",
+      "maxSeconds": 600,
+      "evidence": {
+        "acceptedCount": "nonNegativeInteger",
+        "sysopCount": "nonNegativeInteger",
+        "projectCount": "nonNegativeInteger"
+      },
+      "expected": {"acceptedCount": 1, "sysopCount": 1, "projectCount": 1}
+    }
+  ]
+}

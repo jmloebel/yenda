@@ -1,0 +1,161 @@
+#!/bin/sh
+set -eu
+
+# docker compose exec does not inherit variables exported by PID 1's shell.
+# Re-enter the same setup bootstrap for this one explicitly permitted command;
+# never copy secret values into command lines, Compose config or host env files.
+setup_console=0
+if [ "${1:-}" = setup-console ]; then
+    shift
+    [ "${1:-}" = app:docker-setup-recover ] || {
+        echo 'setup-console permits only app:docker-setup-recover.' >&2
+        exit 64
+    }
+    setup_console=1
+fi
+
+read_secret() {
+    variable=$1
+    file=$2
+    if [ ! -f "$file" ] || [ -L "$file" ] || [ ! -r "$file" ]; then
+        echo "Required Yenda secret is unavailable: $variable" >&2
+        exit 78
+    fi
+    value=$(tr -d '\r\n' < "$file")
+    if [ "${#value}" -lt 32 ] || [ "${#value}" -gt 256 ]; then
+        echo "Required Yenda secret has an invalid shape: $variable" >&2
+        exit 78
+    fi
+    export "$variable=$value"
+}
+
+mkdir -p /tmp/apache2 /app/var/cache /app/var/log /app/var/sessions
+if [ "$setup_console" -eq 1 ]; then role=setup; else role=${1:-web}; fi
+
+if [ "$role" = migrations ]; then
+    read_secret APP_SECRET /run/yenda-secrets/app-secret
+    read_secret YENDA_MAINTENANCE_DATABASE_PASSWORD /run/yenda-operations-secrets/database-password
+    DATABASE_URL="mysql://yenda_maintenance:${YENDA_MAINTENANCE_DATABASE_PASSWORD}@database:3306/yenda?serverVersion=mariadb-11.8.0&charset=utf8mb4"
+    export DATABASE_URL
+    unset YENDA_MAINTENANCE_DATABASE_PASSWORD
+    installation_state=$(php -r '$d=json_decode((string)@file_get_contents("/app/var/installation/state.json"),true); echo is_array($d)?($d["state"]??""):"";')
+    if [ "$installation_state" != READY ]; then
+        # The web process must remain available for the first-run wizard. The
+        # setup transaction installs the same extensions and migrations before
+        # it publishes READY; this one-shot gate is therefore safely deferred.
+        echo 'Yenda schema reconciliation is delegated to first-run setup.'
+        exit 0
+    fi
+    exec 9>/app/var/installation/schema-upgrade.lock
+    flock -x 9
+    php /app/bin/console cache:warmup --env=prod --no-debug --no-interaction >/dev/null
+    php /app/bin/console app:docker:schema-extensions --install --env=prod --no-debug --no-interaction
+    php /app/bin/console app:docker:schema-extensions --env=prod --no-debug --no-interaction
+    echo 'Yenda automatic schema reconciliation completed.'
+    exit 0
+fi
+
+if [ "$role" = setup ]; then
+    read_secret APP_SECRET /run/yenda-secrets/app-secret
+    installation_state=$(php -r '$d=json_decode((string)@file_get_contents("/app/var/installation/state.json"),true); echo is_array($d)?($d["state"]??""):"";')
+    setup_available=0
+    if [ -f /run/yenda-setup-worker/database-password ]; then
+        read_secret YENDA_SETUP_DATABASE_PASSWORD /run/yenda-setup-worker/database-password
+        setup_connection_ready() {
+            php -r '$p=getenv("YENDA_SETUP_DATABASE_PASSWORD"); try { new PDO("mysql:host=database;port=3306;dbname=yenda;charset=utf8mb4", "yenda_setup", $p, [PDO::ATTR_TIMEOUT=>3]); } catch (Throwable) { exit(1); }' >/dev/null 2>&1
+        }
+        if [ "$installation_state" != READY ]; then
+            # service_started avoids a post-crash deadlock when database health
+            # intentionally rejects a stale setup account. On a genuinely new
+            # database, however, never mistake ordinary initialization latency
+            # for a recovery connection: wait boundedly for the setup identity.
+            attempt=0
+            until setup_connection_ready; do
+                attempt=$((attempt + 1))
+                if [ "$attempt" -ge 60 ]; then
+                    echo 'Temporary setup database authority did not become available.' >&2
+                    exit 75
+                fi
+                sleep 2
+            done
+            setup_available=1
+        elif setup_connection_ready; then
+            setup_available=1
+        fi
+    fi
+    if [ "$setup_available" -eq 1 ]; then
+        DATABASE_URL="mysql://yenda_setup:${YENDA_SETUP_DATABASE_PASSWORD}@database:3306/yenda?serverVersion=mariadb-11.8.0&charset=utf8mb4"
+        YENDA_SETUP_RECOVERY_MODE=0
+    else
+        read_secret YENDA_DATABASE_PASSWORD /run/yenda-secrets/database-password
+        DATABASE_URL="mysql://yenda_runtime:${YENDA_DATABASE_PASSWORD}@database:3306/yenda?serverVersion=mariadb-11.8.0&charset=utf8mb4"
+        YENDA_SETUP_RECOVERY_MODE=1
+    fi
+    export DATABASE_URL YENDA_SETUP_RECOVERY_MODE
+    unset YENDA_SETUP_DATABASE_PASSWORD YENDA_DATABASE_PASSWORD
+    php /app/bin/console cache:warmup --env=prod --no-debug --no-interaction >/dev/null
+    if [ "$setup_console" -eq 1 ]; then
+        exec php /app/bin/console "$@" --env=prod --no-debug
+    fi
+    exec php /app/bin/console app:docker-setup-worker --poll-interval=2 --env=prod --no-debug --no-interaction
+fi
+
+if [ "$role" = operations ]; then
+    shift
+    [ "$#" -gt 0 ] || set -- about
+    installation_state=$(php -r '$d=json_decode((string)@file_get_contents("/app/var/installation/state.json"),true); echo is_array($d)?($d["state"]??""):"";')
+    if [ "$installation_state" != READY ] && [ "$1" != app:docker-setup-reset ]; then
+        echo 'Yenda maintenance commands require a completed installation.' >&2
+        exit 78
+    fi
+    read_secret APP_SECRET /run/yenda-secrets/app-secret
+    read_secret YENDA_PASSWORD_ROLLBACK_KEY /run/yenda-secrets/password-rollback-key
+    read_secret YENDA_BROWSER_MFA_ENCRYPTION_KEY /run/yenda-secrets/browser-mfa-key
+    read_secret YENDA_PASSKEY_ENCRYPTION_KEY /run/yenda-secrets/passkey-key
+    read_secret YENDA_MAINTENANCE_DATABASE_PASSWORD /run/yenda-operations-secrets/database-password
+    DATABASE_URL="mysql://yenda_maintenance:${YENDA_MAINTENANCE_DATABASE_PASSWORD}@database:3306/yenda?serverVersion=mariadb-11.8.0&charset=utf8mb4"
+    export DATABASE_URL
+    unset YENDA_MAINTENANCE_DATABASE_PASSWORD
+    # Deliberate maintenance commands retain their own confirmation prompts.
+    # Automation must opt in to --no-interaction at the call site.
+    exec php /app/bin/console "$@" --env=prod --no-debug
+fi
+
+read_secret APP_SECRET /run/yenda-secrets/app-secret
+read_secret YENDA_PASSWORD_ROLLBACK_KEY /run/yenda-secrets/password-rollback-key
+read_secret YENDA_BROWSER_MFA_ENCRYPTION_KEY /run/yenda-secrets/browser-mfa-key
+read_secret YENDA_PASSKEY_ENCRYPTION_KEY /run/yenda-secrets/passkey-key
+read_secret YENDA_DATABASE_PASSWORD /run/yenda-secrets/database-password
+
+DATABASE_URL="mysql://yenda_runtime:${YENDA_DATABASE_PASSWORD}@database:3306/yenda?serverVersion=mariadb-11.8.0&charset=utf8mb4"
+export DATABASE_URL
+unset YENDA_DATABASE_PASSWORD
+
+php /app/bin/console cache:warmup --env=prod --no-debug --no-interaction >/dev/null
+
+case "$role" in
+    web)
+        exec apache2-foreground
+        ;;
+    notifications)
+        exec php /app/bin/console app:legacy-notification-server \
+            --host=localhost --bind=0.0.0.0 --port=8081 --path=/api/legacy/notification \
+            --env=prod --no-debug --no-interaction
+        ;;
+    jobs)
+        exec php /app/bin/console app:background-job-worker \
+            --poll-interval=2 --limit=10 --env=prod --no-debug --no-interaction
+        ;;
+    assistance)
+        exec php /app/bin/console app:research-assistance-worker \
+            --poll-interval=2 --env=prod --no-debug --no-interaction
+        ;;
+    console)
+        shift
+        exec php /app/bin/console "$@"
+        ;;
+    *)
+        echo 'Unknown Yenda container role.' >&2
+        exit 64
+        ;;
+esac

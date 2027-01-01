@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<petal:lita xmlns:petal="http://hyperimage.ws/PeTAL/3.0"
+            xmlns:xlink="http://www.w3.org/1999/xlink"
+            id="X17"
+            timestamp="2024-02-03T04:05:06.000Z">
+  <petal:title xml:lang="de">Licht &amp; Raum</petal:title>
+  <petal:title xml:lang="en">Light &amp; Space</petal:title>
+  <petal:frame order="1" x="10.6" y="64" width="200.4" height="120.5">
+    <petal:frameContent ref="#V42/" x="-8.4" y="-4.6" width="220.2" height="130.8" />
+  </petal:frame>
+  <petal:frameView order="2" x="48" y="112" width="96" height="80" xlink:href="#V43" />
+  <petal:frameAnn visible="true" x="14" y="88" width="240" height="140">
+    <petal:annotation xml:lang="de">
+      <petal:line><petal:b>Fett</petal:b> und <petal:link ref="#T10">verlinkt</petal:link></petal:line>
+      <petal:line>Zweite Zeile</petal:line>
+    </petal:annotation>
+    <petal:annotation xml:lang="en"><petal:line>English note</petal:line></petal:annotation>
+    <petal:legacyFlag value="preserve-me" />
+  </petal:frameAnn>
+  <petal:futureExtension enabled="true"><petal:value>unbekannt</petal:value></petal:futureExtension>
+</petal:lita>

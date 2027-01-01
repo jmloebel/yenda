@@ -1,0 +1,49 @@
+{
+  "profile": "yenda-browser-polygon-provider-v1",
+  "runtimeNetworkPolicy": "same-origin-only",
+  "runtimeRemoteRequests": [],
+  "package": {
+    "name": "@mediapipe/tasks-vision",
+    "version": "1.2.2",
+    "license": "Apache-2.0",
+    "packageLockSha256": "f637b7619649299f9450731a6974203dc2b96fe859e440b9c307187de9a7cf32"
+  },
+  "model": {
+    "name": "MediaPipe MagicTouch",
+    "version": "float32/1",
+    "license": "Apache-2.0",
+    "source": "https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite",
+    "modelCard": "https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MagicTouch.pdf",
+    "retrievedForReleaseQualification": "2026-08-28",
+    "path": "public/models/mediapipe/interactive_segmenter.tflite",
+    "bytes": 6227884,
+    "sha256": "e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25"
+  },
+  "runtimeArtifacts": [
+    {
+      "path": "public/libs/mediapipe/vision_bundle.mjs",
+      "bytes": 156062,
+      "sha256": "b65acb59b370cd6561afd9d04c29ed7a87e7ed6386922ac1b263af1f1ad06b7d"
+    },
+    {
+      "path": "public/libs/mediapipe/wasm/vision_wasm_internal.js",
+      "bytes": 334108,
+      "sha256": "c8e674fac5512fca82b3a4d95a3f796bc2df20ea9245e5480a1c6bdcb986e69e"
+    },
+    {
+      "path": "public/libs/mediapipe/wasm/vision_wasm_internal.wasm",
+      "bytes": 14603354,
+      "sha256": "f5bd25147ac89d506074293ce2675969b10e827180db95a0d9689c2ed80764ab"
+    },
+    {
+      "path": "public/libs/mediapipe/wasm/vision_wasm_module_internal.js",
+      "bytes": 334146,
+      "sha256": "08c8b8d8429bbe0ddefe279f1c2924ea3ff3f4efa0d8116da8f53fb98a503897"
+    },
+    {
+      "path": "public/libs/mediapipe/wasm/vision_wasm_module_internal.wasm",
+      "bytes": 14603372,
+      "sha256": "b8927a2eebfe80dd98a426a210a9e820c8215168c06f3bcf5d4d09080f623db5"
+    }
+  ]
+}

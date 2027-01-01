@@ -1,0 +1,393 @@
+name: Release signed Yenda OCI images
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+concurrency:
+  group: yenda-oci-release
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  APPLICATION_IMAGE: ghcr.io/jmloebel/yenda
+  DATABASE_IMAGE: ghcr.io/jmloebel/yenda-mariadb
+
+jobs:
+  quality:
+    name: Locked source and application contracts
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the signed tag
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Use the reviewed Node runtime
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '26.13.0'
+          cache: npm
+      - name: Use the supported PHP runtime and extensions
+        uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
+        with:
+          php-version: '8.5'
+          extensions: ctype, iconv, openssl, pcntl, pdo_mysql, pdo_sqlite, sqlite3, mbstring, intl, zip, dom, imagick
+          tools: composer:v2
+          coverage: none
+      - name: Establish immutable release identity
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          created="$(TZ=UTC0 git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$GITHUB_SHA")"
+          node scripts/docker-release.mjs source \
+            --tag "$GITHUB_REF_NAME" --revision "$GITHUB_SHA" --created "$created"
+      - name: Install exactly locked dependencies
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          composer install --no-interaction --no-progress --prefer-dist
+          mkdir -p var/cache var/log var/sessions
+      - name: Run release-quality contracts
+        run: |
+          composer validate --strict --no-check-publish
+          composer audit --locked --no-interaction
+          npm run security:check
+          npm run vendor:check
+          npm test
+          php bin/console lint:container
+
+  approval:
+    name: Approve the exact production release source
+    needs: quality
+    runs-on: ubuntu-24.04
+    environment: oci-production
+    permissions: {}
+    steps:
+      - name: Record the protected release boundary
+        run: printf 'Approved production release source %s\n' "$GITHUB_SHA"
+
+  build:
+    name: Qualify ${{ matrix.platform }} on a native runner
+    needs: approval
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - architecture: amd64
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the exact release source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Use the reviewed Node runtime
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '26.13.0'
+      - name: Set up native BuildKit
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+        with:
+          driver: docker-container
+      - name: Authenticate to the release registry
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve release inputs and reject tag replacement
+        id: release
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          created="$(TZ=UTC0 git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$GITHUB_SHA")"
+          epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
+          node scripts/docker-release.mjs source \
+            --tag "$GITHUB_REF_NAME" --revision "$GITHUB_SHA" --created "$created" \
+            --github-output "$GITHUB_OUTPUT"
+          printf 'epoch=%s\n' "$epoch" >> "$GITHUB_OUTPUT"
+          application_exists=0
+          database_exists=0
+          docker buildx imagetools inspect "$APPLICATION_IMAGE:${GITHUB_REF_NAME#v}" >/dev/null 2>&1 && application_exists=1
+          docker buildx imagetools inspect "$DATABASE_IMAGE:${GITHUB_REF_NAME#v}" >/dev/null 2>&1 && database_exists=1
+          if [ "$application_exists" = 1 ] && [ "$database_exists" = 1 ]; then
+            echo 'A version tag already exists; immutable release replacement is refused.' >&2
+            exit 1
+          fi
+      - name: Build the application natively
+        id: application
+        uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
+        with:
+          context: .
+          file: Dockerfile
+          platforms: ${{ matrix.platform }}
+          pull: true
+          no-cache: true
+          outputs: type=image,push=true,rewrite-timestamp=true
+          tags: ${{ env.APPLICATION_IMAGE }}:candidate-${{ github.sha }}-${{ matrix.architecture }}
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            YENDA_VERSION=${{ steps.release.outputs.version }}
+            YENDA_BUILD=${{ steps.release.outputs.build }}
+            YENDA_SOURCE_URL=https://github.com/jmloebel/yenda
+            YENDA_SOURCE_REVISION=${{ github.sha }}
+            YENDA_CREATED=${{ steps.release.outputs.created }}
+            SOURCE_DATE_EPOCH=${{ steps.release.outputs.epoch }}
+      - name: Build the database natively
+        id: database
+        uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
+        with:
+          context: docker/mariadb
+          file: docker/mariadb/Dockerfile
+          platforms: ${{ matrix.platform }}
+          pull: true
+          no-cache: true
+          outputs: type=image,push=true,rewrite-timestamp=true
+          tags: ${{ env.DATABASE_IMAGE }}:candidate-${{ github.sha }}-${{ matrix.architecture }}
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            YENDA_VERSION=${{ steps.release.outputs.version }}
+            YENDA_BUILD=${{ steps.release.outputs.build }}
+            YENDA_SOURCE_URL=https://github.com/jmloebel/yenda
+            YENDA_SOURCE_REVISION=${{ github.sha }}
+            YENDA_CREATED=${{ steps.release.outputs.created }}
+            SOURCE_DATE_EPOCH=${{ steps.release.outputs.epoch }}
+      - name: Smoke-test the native application image
+        run: >-
+          docker run --rm --platform ${{ matrix.platform }} --entrypoint sh
+          "$APPLICATION_IMAGE@${{ steps.application.outputs.digest }}"
+          -c 'test "$(id -u):$(id -g)" = 10001:10001 && php -r "exit(PHP_VERSION_ID >= 80400 ? 0 : 1);"'
+      - name: Smoke-test the native database image
+        run: >-
+          docker run --rm --platform ${{ matrix.platform }} --entrypoint sh
+          "$DATABASE_IMAGE@${{ steps.database.outputs.digest }}"
+          -c 'test "$(id -u):$(id -g)" = 10002:10002 && test -x /usr/local/bin/yenda-db-health'
+      - name: Scan the native application image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.APPLICATION_IMAGE }}@${{ steps.application.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+          format: table
+      - name: Scan the native database image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.DATABASE_IMAGE }}@${{ steps.database.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+          format: table
+      - name: Export qualified native digests
+        shell: bash
+        env:
+          APPLICATION_DIGEST: ${{ steps.application.outputs.digest }}
+          DATABASE_DIGEST: ${{ steps.database.outputs.digest }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p release-native
+          jq -n --arg application "$APPLICATION_DIGEST" --arg database "$DATABASE_DIGEST" \
+            '{application:$application,database:$database}' \
+            > "release-native/${{ matrix.architecture }}.json"
+      - name: Retain qualified native digests
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: yenda-${{ github.sha }}-${{ matrix.architecture }}-digests
+          path: release-native/${{ matrix.architecture }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Assemble, sign and promote the qualified release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - name: Check out the exact release source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Use the reviewed Node runtime
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '26.13.0'
+      - name: Set up isolated BuildKit
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+        with:
+          driver: docker-container
+      - name: Authenticate to the release registry
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install the verified signing client
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v3.0.6
+      - name: Download qualified native digests
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          pattern: yenda-${{ github.sha }}-*-digests
+          path: qualified-native
+          merge-multiple: true
+      - name: Resolve release inputs
+        id: release
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          created="$(TZ=UTC0 git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$GITHUB_SHA")"
+          epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
+          node scripts/docker-release.mjs source \
+            --tag "$GITHUB_REF_NAME" --revision "$GITHUB_SHA" --created "$created" \
+            --github-output "$GITHUB_OUTPUT"
+          printf 'epoch=%s\n' "$epoch" >> "$GITHUB_OUTPUT"
+      - name: Assemble qualified native indexes
+        id: indexes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p release
+          for architecture in amd64 arm64; do
+            jq -e '
+              (keys | sort) == (["application","database"] | sort)
+              and ([.application,.database] | all(test("^sha256:[0-9a-f]{64}$")))
+            ' "qualified-native/$architecture.json" >/dev/null
+          done
+          application_amd64="$(jq -er .application qualified-native/amd64.json)"
+          application_arm64="$(jq -er .application qualified-native/arm64.json)"
+          database_amd64="$(jq -er .database qualified-native/amd64.json)"
+          database_arm64="$(jq -er .database qualified-native/arm64.json)"
+          docker buildx imagetools create --tag "$APPLICATION_IMAGE:candidate-$GITHUB_SHA" \
+            "$APPLICATION_IMAGE@$application_amd64" "$APPLICATION_IMAGE@$application_arm64"
+          docker buildx imagetools create --tag "$DATABASE_IMAGE:candidate-$GITHUB_SHA" \
+            "$DATABASE_IMAGE@$database_amd64" "$DATABASE_IMAGE@$database_arm64"
+          application_digest="$(docker buildx imagetools inspect "$APPLICATION_IMAGE:candidate-$GITHUB_SHA" --format '{{json .Manifest}}' | jq -er .digest)"
+          database_digest="$(docker buildx imagetools inspect "$DATABASE_IMAGE:candidate-$GITHUB_SHA" --format '{{json .Manifest}}' | jq -er .digest)"
+          printf 'application_digest=%s\ndatabase_digest=%s\n' "$application_digest" "$database_digest" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools inspect "$APPLICATION_IMAGE@$application_digest" --raw > release/application-index.json
+          docker buildx imagetools inspect "$DATABASE_IMAGE@$database_digest" --raw > release/database-index.json
+          for role in application database; do
+            for arch in amd64 arm64; do
+              value="$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' "release/$role-index.json")"
+              printf '%s_%s=%s\n' "$role" "$arch" "$value" >> "$GITHUB_OUTPUT"
+            done
+          done
+      - name: Prove public anonymous image access
+        shell: bash
+        env:
+          APPLICATION_DIGEST: ${{ steps.indexes.outputs.application_digest }}
+          DATABASE_DIGEST: ${{ steps.indexes.outputs.database_digest }}
+        run: |
+          set -Eeuo pipefail
+          docker logout ghcr.io
+          docker buildx imagetools inspect "$APPLICATION_IMAGE@$APPLICATION_DIGEST" >/dev/null
+          docker buildx imagetools inspect "$DATABASE_IMAGE@$DATABASE_DIGEST" >/dev/null
+      - name: Restore release-registry authorization
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Sign qualified immutable indexes
+        shell: bash
+        env:
+          APPLICATION_DIGEST: ${{ steps.indexes.outputs.application_digest }}
+          DATABASE_DIGEST: ${{ steps.indexes.outputs.database_digest }}
+        run: |
+          set -Eeuo pipefail
+          cosign sign --yes "$APPLICATION_IMAGE@$APPLICATION_DIGEST"
+          cosign sign --yes "$DATABASE_IMAGE@$DATABASE_DIGEST"
+      - name: Retain SBOM, provenance, licenses and signed release bundle
+        shell: bash
+        env:
+          APPLICATION_DIGEST: ${{ steps.indexes.outputs.application_digest }}
+          DATABASE_DIGEST: ${{ steps.indexes.outputs.database_digest }}
+        run: |
+          set -Eeuo pipefail
+          docker buildx imagetools inspect "$APPLICATION_IMAGE@$APPLICATION_DIGEST" --format '{{json .SBOM}}' > release/application.spdx.json
+          docker buildx imagetools inspect "$DATABASE_IMAGE@$DATABASE_DIGEST" --format '{{json .SBOM}}' > release/database.spdx.json
+          docker buildx imagetools inspect "$APPLICATION_IMAGE@$APPLICATION_DIGEST" --format '{{json .Provenance}}' > release/application.provenance.json
+          docker buildx imagetools inspect "$DATABASE_IMAGE@$DATABASE_DIGEST" --format '{{json .Provenance}}' > release/database.provenance.json
+          node scripts/docker-release.mjs licenses --output release/dependency-licenses.json
+          node scripts/docker-release.mjs bundle \
+            --tag "$GITHUB_REF_NAME" --revision "$GITHUB_SHA" --created "${{ steps.release.outputs.created }}" \
+            --app-digest "$APPLICATION_DIGEST" --app-index release/application-index.json \
+            --database-digest "$DATABASE_DIGEST" --database-index release/database-index.json \
+            --output "release/yenda-${{ steps.release.outputs.version }}.release.json"
+          node scripts/docker-release.mjs validate \
+            --bundle "release/yenda-${{ steps.release.outputs.version }}.release.json" --source 1
+          cosign sign-blob --yes \
+            --bundle "release/yenda-${{ steps.release.outputs.version }}.release.json.sigstore.json" \
+            "release/yenda-${{ steps.release.outputs.version }}.release.json"
+          bin/yenda-release verify "release/yenda-${{ steps.release.outputs.version }}.release.json"
+          sha256sum release/* > "release/SHA256SUMS"
+      - name: Promote only after all qualification gates pass
+        shell: bash
+        env:
+          APPLICATION_DIGEST: ${{ steps.indexes.outputs.application_digest }}
+          DATABASE_DIGEST: ${{ steps.indexes.outputs.database_digest }}
+        run: |
+          set -Eeuo pipefail
+          promote_version() {
+            repository="$1"
+            selected_digest="$2"
+            version_reference="$repository:${{ steps.release.outputs.version }}"
+            if existing_digest="$(docker buildx imagetools inspect "$version_reference" --format '{{json .Manifest}}' 2>/dev/null | jq -er .digest)"; then
+              [ "$existing_digest" = "$selected_digest" ] || {
+                echo "Immutable version tag $version_reference already selects a different digest." >&2
+                exit 1
+              }
+              printf 'Reusing already promoted immutable tag %s.\n' "$version_reference"
+            else
+              docker buildx imagetools create --tag "$version_reference" "$repository@$selected_digest"
+            fi
+          }
+          promote_version "$APPLICATION_IMAGE" "$APPLICATION_DIGEST"
+          promote_version "$DATABASE_IMAGE" "$DATABASE_DIGEST"
+          docker buildx imagetools create --tag "$APPLICATION_IMAGE:${{ steps.release.outputs.major }}" \
+            "$APPLICATION_IMAGE@$APPLICATION_DIGEST"
+          docker buildx imagetools create --tag "$DATABASE_IMAGE:${{ steps.release.outputs.major }}" \
+            "$DATABASE_IMAGE@$DATABASE_DIGEST"
+      - name: Retain release evidence as a workflow artifact
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: yenda-${{ steps.release.outputs.version }}-supply-chain
+          path: release/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish immutable release evidence
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          if release_state="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            [ "$release_state" = true ] || {
+              echo 'Published release evidence already exists and will not be replaced.' >&2
+              exit 1
+            }
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+              --title "Yenda ${{ steps.release.outputs.version }}" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false

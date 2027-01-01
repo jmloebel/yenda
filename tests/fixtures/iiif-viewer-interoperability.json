@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "slice": "F3-T2c",
+  "testDate": "2026-08-13",
+  "yenda": {
+    "version": "3.62.0",
+    "build": 315,
+    "projection": "authenticated private live IIIF Presentation 3 and Web Annotation from F3-T1/F3-T2 with F3-T2c standards-equivalent selector normalization"
+  },
+  "browser": {
+    "name": "Chromium",
+    "version": "151.0.0.0",
+    "platform": "macOS",
+    "realBrowser": true
+  },
+  "resultCategories": [
+    "PASS",
+    "PARTIAL",
+    "UNSUPPORTED",
+    "VIEWER DEFECT",
+    "YENDA DEFECT",
+    "NOT APPLICABLE"
+  ],
+  "matrixCategories": [
+    "manifestLoad",
+    "directJpeg",
+    "multiCanvas",
+    "externalAnnotationPage",
+    "rectangle",
+    "svgPolygon",
+    "multiPolygon",
+    "descriptiveBody",
+    "choiceHandling",
+    "bodylessHighlighting",
+    "tagging",
+    "linkObject",
+    "linkView",
+    "linkLayer",
+    "annotationDereference",
+    "authenticationSession",
+    "contractValidation"
+  ],
+  "harness": {
+    "sameOrigin": true,
+    "loopbackOnly": true,
+    "developmentTestOnly": true,
+    "temporarySyntheticData": true,
+    "temporaryCredentials": true,
+    "productionRouteAdded": false,
+    "corsChanged": false,
+    "authenticationChanged": false,
+    "imageApiAdded": false,
+    "publicationChanged": false,
+    "schemaChanged": false,
+    "legacyPersistenceChanged": false
+  },
+  "normalization": {
+    "mediaFragment": "unitless xywh with the normative default pixel coordinate system",
+    "svgGeometry": "one closed path per valid legacy geometry chunk in the existing single SvgSelector",
+    "choiceChanged": false,
+    "highlightingSemanticsChanged": false,
+    "linkingChanged": false,
+    "identifiersChanged": false
+  },
+  "evidence": {
+    "E-PRIVATE-401": "Fresh same-origin sessions received HTTP 401 for the Manifest before login in both viewer runs.",
+    "E-SESSION-200": "The temporary browser-session login returned HTTP 200 and the subsequent private resources loaded using the same-origin session cookie.",
+    "E-M4-MANIFEST-200": "Mirador requested the Presentation 3 Manifest and received HTTP 200 application/ld+json.",
+    "E-M4-JPEG1-200": "Chromium Resource Timing recorded Mirador's direct JPEG image request with HTTP 200; the synthetic image was visibly rendered.",
+    "E-M4-CANVAS-UI": "Mirador displayed an index for two Canvases and enabled next-Canvas navigation.",
+    "E-M4-PAGE1-200": "Mirador requested the first external Canvas.annotations Annotation Page and received HTTP 200 application/ld+json.",
+    "E-M4-PAGE2-200": "After next-Canvas navigation Mirador requested the second external Annotation Page and received HTTP 200 before its tag renderer failed.",
+    "E-M4-ANNO-LIST": "Mirador's annotations panel listed nine first-Canvas Annotations and displayed the two single-language descriptive bodies.",
+    "E-M4-FRAGMENT-PASS": "The exact unitless xywh=64,40,160,80 FragmentSelector produced a visible rectangular overlay in Mirador 4.1.0.",
+    "E-M4-SVG-PASS": "The closed-path SvgSelector produced a visible non-rectangular polygon overlay in Mirador 4.1.0.",
+    "E-M4-MULTI-PASS": "Both closed paths from the one discontinuous Layer selector were visibly rendered by Mirador 4.1.0 while the Layer retained one Annotation and one target.",
+    "E-M4-HIGHLIGHT-PASS": "Body-less highlighting regions were visibly rendered; no body was invented.",
+    "E-M4-CHOICE-LIMIT": "The multilingual descriptive Choice appeared as a blank annotation-list entry; no language alternative was selected or shown.",
+    "E-M4-LINK-LIMIT": "The three legal linking Annotations were retrieved but appeared as blank list entries and offered no navigation affordance.",
+    "E-M4-TAG-DEFECT": "A multilingual tagging Choice reproducibly crashed Mirador CanvasAnnotations at tag.toString() while navigating to Canvas 2.",
+    "E-UV-MANIFEST-200": "Universal Viewer requested the Presentation 3 Manifest and received HTTP 200 application/ld+json.",
+    "E-UV-JPEG-200": "Chromium Resource Timing recorded HTTP 200 direct JPEG image requests for both UV Canvases, with no Image API service.",
+    "E-UV-CANVAS-UI": "Universal Viewer displayed 1 of 2 / 2 of 2 state and successfully navigated between both Canvas images.",
+    "E-UV-NO-PAGE": "Fresh-load and two-Canvas network evidence contained no request for either external Canvas.annotations Annotation Page.",
+    "E-UV-CONSOLE-CLEAN": "Universal Viewer produced no browser console warning or error during Manifest load and two-Canvas navigation.",
+    "E-UV-PLACEHOLDER-404": "The local server observed one UV-generated relative transparent-placeholder request under /images/data:image/gif returning 404; it was not a Yenda IIIF resource and did not affect either rendered JPEG.",
+    "E-T2-CONTRACTS": "The existing F3-T1/F3-T2 PHP and JavaScript contracts validate the emitted Presentation 3, Web Annotation, Choice, tag and linking shapes and all direct Annotation IDs.",
+    "E-T2C-CONTRACTS": "The F3-T2c executable contracts prove unitless default-pixel rectangles, point-for-point closed-path equivalence, one compound selector, unchanged failure behavior and full source non-mutation.",
+    "E-READONLY": "Fixture fingerprints remained unchanged at harness shutdown; the fixture is temporary and contains no research data."
+  },
+  "viewers": [
+    {
+      "id": "mirador",
+      "name": "Mirador",
+      "major": 4,
+      "version": "4.1.0",
+      "releaseChannel": "stable",
+      "customYendaPlugin": false,
+      "results": {
+        "manifestLoad": {"status": "PASS", "evidence": ["E-M4-MANIFEST-200"]},
+        "directJpeg": {"status": "PASS", "evidence": ["E-M4-JPEG1-200"]},
+        "multiCanvas": {"status": "PARTIAL", "evidence": ["E-M4-CANVAS-UI", "E-M4-PAGE2-200", "E-M4-TAG-DEFECT"]},
+        "externalAnnotationPage": {"status": "PASS", "evidence": ["E-M4-PAGE1-200", "E-M4-PAGE2-200"]},
+        "rectangle": {"status": "PASS", "evidence": ["E-M4-ANNO-LIST", "E-M4-FRAGMENT-PASS"]},
+        "svgPolygon": {"status": "PASS", "evidence": ["E-M4-ANNO-LIST", "E-M4-SVG-PASS"]},
+        "multiPolygon": {"status": "PASS", "evidence": ["E-M4-MULTI-PASS"]},
+        "descriptiveBody": {"status": "PASS", "evidence": ["E-M4-ANNO-LIST"]},
+        "choiceHandling": {"status": "UNSUPPORTED", "evidence": ["E-M4-CHOICE-LIMIT"]},
+        "bodylessHighlighting": {"status": "PASS", "evidence": ["E-M4-HIGHLIGHT-PASS"]},
+        "tagging": {"status": "VIEWER DEFECT", "evidence": ["E-M4-TAG-DEFECT"]},
+        "linkObject": {"status": "UNSUPPORTED", "evidence": ["E-M4-LINK-LIMIT"]},
+        "linkView": {"status": "UNSUPPORTED", "evidence": ["E-M4-LINK-LIMIT"]},
+        "linkLayer": {"status": "UNSUPPORTED", "evidence": ["E-M4-LINK-LIMIT"]},
+        "annotationDereference": {"status": "NOT APPLICABLE", "evidence": ["E-T2-CONTRACTS"]},
+        "authenticationSession": {"status": "PASS", "evidence": ["E-PRIVATE-401", "E-SESSION-200"]},
+        "contractValidation": {"status": "PASS", "evidence": ["E-T2-CONTRACTS", "E-T2C-CONTRACTS", "E-READONLY"]}
+      }
+    },
+    {
+      "id": "universal-viewer",
+      "name": "Universal Viewer",
+      "major": 4,
+      "version": "4.4.2",
+      "releaseChannel": "stable",
+      "customYendaPlugin": false,
+      "results": {
+        "manifestLoad": {"status": "PASS", "evidence": ["E-UV-MANIFEST-200"]},
+        "directJpeg": {"status": "PASS", "evidence": ["E-UV-JPEG-200"]},
+        "multiCanvas": {"status": "PASS", "evidence": ["E-UV-CANVAS-UI", "E-UV-JPEG-200"]},
+        "externalAnnotationPage": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "rectangle": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "svgPolygon": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "multiPolygon": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "descriptiveBody": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "choiceHandling": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "bodylessHighlighting": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "tagging": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "linkObject": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "linkView": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "linkLayer": {"status": "UNSUPPORTED", "evidence": ["E-UV-NO-PAGE"]},
+        "annotationDereference": {"status": "NOT APPLICABLE", "evidence": ["E-T2-CONTRACTS"]},
+        "authenticationSession": {"status": "PASS", "evidence": ["E-PRIVATE-401", "E-SESSION-200"]},
+        "contractValidation": {"status": "PASS", "evidence": ["E-T2-CONTRACTS", "E-T2C-CONTRACTS", "E-READONLY", "E-UV-CONSOLE-CLEAN", "E-UV-PLACEHOLDER-404"]}
+      }
+    }
+  ],
+  "realProjectSmoke": {
+    "project": "Private research project",
+    "status": "NOT APPLICABLE",
+    "reason": "No reusable non-sensitive browser credential was available to the isolated harness; the optional smoke was not required for conformance evidence and no research content was accessed."
+  },
+  "yendaDefects": [],
+  "productionProjectionChanges": [
+    "Integral rectangle FragmentSelector values omit the optional pixel: prefix while retaining the default pixel coordinate system.",
+    "Generated SvgSelector polygons serialize as point-for-point equivalent closed path elements."
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "profile": "yenda-native-shared-state-v1",
+  "sharedVarDirectories": [
+    "log", "legacy-export-jobs", "publication-preview-jobs", "legacy-notifications",
+    "browser-notification-tokens", "browser-session-revocations", "browser-mfa",
+    "browser-passkeys", "account-recovery-tokens", "account-security-events",
+    "operational-incidents", "operational-assurance", "operational-status",
+    "research-search", "security-rate-limits"
+  ],
+  "otherPrivateStores": ["media", "publications", "sessions", ".env.local"]
+}

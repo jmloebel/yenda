@@ -1,0 +1,34 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body { background: #14253a; color: #f5f8fb; }
+
+.harness-bar {
+    align-items: center;
+    background: #14253a;
+    display: flex;
+    gap: 1rem;
+    height: 44px;
+    padding: 0 1rem;
+}
+
+.harness-bar span { color: #b9c9da; flex: 1; font-size: .875rem; }
+.harness-bar .error { color: #ffb5b5; }
+.harness-bar a { color: #bfe4ff; }
+.viewer { background: #111827; height: calc(100% - 44px); width: 100%; }
+
+.landing { align-items: center; display: flex; justify-content: center; }
+.landing main { max-width: 700px; padding: 3rem; }
+.landing h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.05; margin: .4rem 0 1rem; }
+.landing p { color: #c8d5e2; font-size: 1.05rem; line-height: 1.6; }
+.landing nav { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0; }
+.landing nav a { background: #0c83d8; border-radius: .35rem; color: white; padding: .8rem 1rem; text-decoration: none; }
+.landing nav a:hover, .landing nav a:focus-visible { background: #20a1ff; }
+.eyebrow { color: #62c7ff !important; font-size: .8rem !important; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.notice { border-left: 3px solid #62c7ff; padding-left: 1rem; }

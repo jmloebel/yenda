@@ -1,0 +1,50 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://iiif.example.test/iiif/3/publication/yenda-example/revision/2026-08-11-r1/object/20000000-0000-4000-8000-000000000020/manifest",
+  "type": "Manifest",
+  "label": {
+    "de": [
+      "Beispielobjekt"
+    ],
+    "en": [
+      "Example object"
+    ]
+  },
+  "items": [
+    {
+      "id": "https://iiif.example.test/iiif/3/publication/yenda-example/revision/2026-08-11-r1/view/21000000-0000-4000-8000-000000000021/canvas",
+      "type": "Canvas",
+      "label": {
+        "de": [
+          "Vorderansicht"
+        ],
+        "en": [
+          "Front view"
+        ]
+      },
+      "width": 1200,
+      "height": 800,
+      "items": [
+        {
+          "id": "https://iiif.example.test/iiif/3/publication/yenda-example/revision/2026-08-11-r1/view/21000000-0000-4000-8000-000000000021/annotation-page/painting",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://iiif.example.test/iiif/3/publication/yenda-example/revision/2026-08-11-r1/view/21000000-0000-4000-8000-000000000021/annotation/painting",
+              "type": "Annotation",
+              "motivation": "painting",
+              "body": {
+                "id": "https://iiif.example.test/iiif/3/publication/yenda-example/revision/2026-08-11-r1/view/21000000-0000-4000-8000-000000000021/image/full.jpg",
+                "type": "Image",
+                "format": "image/jpeg",
+                "width": 1200,
+                "height": 800
+              },
+              "target": "https://iiif.example.test/iiif/3/publication/yenda-example/revision/2026-08-11-r1/view/21000000-0000-4000-8000-000000000021/canvas"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+services:
+    # FrameworkBundle's dependency-light fallback logger otherwise writes to
+    # PHP's process error stream, whose destination varies between FPM builds.
+    # Atomic releases already link kernel.logs_dir to shared/var/log, giving
+    # operators one stable, release-independent diagnostic file.
+    logger:
+        class: Symfony\Component\HttpKernel\Log\Logger
+        arguments:
+            $minLevel: warning
+            $output: '%kernel.logs_dir%/%kernel.environment%.log'
+            $requestStack: '@request_stack'

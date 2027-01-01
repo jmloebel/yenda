@@ -1,0 +1,74 @@
+{
+  "profile": "yenda-docker-application-stack-v1",
+  "slice": "F5-T2",
+  "version": "3.74.0",
+  "build": 331,
+  "baseImages": {
+    "php": "php:8.5-apache-bookworm@sha256:dbc0a3eb85e639cc8158ae74e83448064473a7fa78e90a1b0dfb7c4ee14497e3",
+    "composer": "composer:2@sha256:8de2184c6de224f4689e8f80ed5f5edaf0030b6b8b7839a22a2bcb6722ac87d0",
+    "node": "node:26-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68",
+    "mariadb": "mariadb:11.8@sha256:c4124d1afa875e47f2892edf26b482fa54f796e2f342d3717a04ca091a22a9bd"
+  },
+  "services": ["bootstrap", "database", "setup", "migrations", "web", "notifications", "jobs", "assistance"],
+  "publishedPorts": [{"service": "web", "hostAddress": "127.0.0.1", "hostPort": 8080, "containerPort": 8080}],
+  "persistentRoots": ["database", "media", "publications", "application-state", "secrets"],
+  "health": {
+    "web": "/health/ready",
+    "liveness": "/health/live",
+    "database": "readiness plus exact runtime/setup/maintenance grant verification",
+    "setup": "bounded persistent heartbeat and authoritative installation state",
+    "notifications": "bounded persistent heartbeat",
+    "jobs": "bounded persistent heartbeat",
+    "assistance": "inert while disabled; bounded private queue when enabled"
+  },
+  "security": {
+    "applicationUidGid": "10001:10001",
+    "databaseUidGid": "10002:10002",
+    "runtimeRootFilesystemReadOnly": true,
+    "runtimeCapabilitiesDropped": ["ALL"],
+    "dockerSocketMounted": false,
+    "databasePublished": false,
+    "notificationsPublished": false,
+    "publicIiifDefault": false,
+    "defaultAccountExists": false,
+    "defaultCredentialExists": false,
+    "runtimeDatabasePrivileges": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    "setupDatabaseAuthorityRevokedAfterClaim": true,
+    "maintenanceDatabaseMountedOnlyBy": ["migrations", "operations"]
+  },
+  "bootstrap": {
+    "locked": true,
+    "idempotent": true,
+    "secretsBitsMinimum": 256,
+    "secretTransport": "read-only files",
+    "recursiveExistingPathRepair": false,
+    "ordinaryStartupSchemaMutation": false,
+    "explicitEmptyInstallSchemaMutation": true,
+    "initialState": "UNPROVISIONED"
+  },
+  "background": {
+    "nativeMode": "detached",
+    "containerMode": "queue",
+    "concurrency": 1,
+    "legacyRunningJobsResumable": true,
+    "previewInterruptionPolicy": "reconcile immutable candidate then fail queue record for explicit retry"
+  },
+  "automaticSchemaGate": {
+    "oneShot": true,
+    "maintenanceIdentityOnly": true,
+    "installsAllKnownAdditiveProfiles": true,
+    "runsCommittedDoctrineMigrations": true,
+    "blocksRuntimeOnFailure": true,
+    "featureFlagsDoNotControlSchema": true
+  },
+  "ordinaryRuntimeForbidden": [
+    "doctrine:schema:create",
+    "doctrine:schema:update",
+    "unversioned schema import",
+    "fixture load",
+    "Project creation",
+    "Sysop creation",
+    "data normalization",
+    "public IIIF enablement"
+  ]
+}

@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+    web)
+        curl --fail --silent --show-error --max-time 4 http://127.0.0.1:8080/health/ready >/dev/null
+        ;;
+    notifications)
+        php -r '$p="/app/var/operational-status/notification-server.json"; $d=is_file($p)?json_decode((string)file_get_contents($p),true):null; $t=is_array($d)?strtotime((string)($d["observedAt"]??"")):false; exit(($d["state"]??null)==="running" && $t!==false && time()-$t<=20 ? 0 : 1);'
+        ;;
+    jobs)
+        php -r '$p="/app/var/operational-status/background-jobs.json"; $d=is_file($p)?json_decode((string)file_get_contents($p),true):null; $t=is_array($d)?strtotime((string)($d["observedAt"]??"")):false; exit(($d["state"]??null)==="running" && $t!==false && time()-$t<=20 ? 0 : 1);'
+        ;;
+    setup)
+        php -r '$s=json_decode((string)@file_get_contents("/app/var/installation/state.json"),true); if (($s["state"]??null)==="READY") exit(0); $p="/app/var/operational-status/docker-setup.json"; $d=is_file($p)?json_decode((string)file_get_contents($p),true):null; $t=is_array($d)?strtotime((string)($d["observedAt"]??"")):false; exit(($d["state"]??null)==="running" && $t!==false && time()-$t<=20 ? 0 : 1);'
+        ;;
+    *)
+        echo 'Unknown Yenda health target.' >&2
+        exit 64
+        ;;
+esac

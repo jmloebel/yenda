@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "runAt": "2026-08-01T09:40:00+02:00",
+  "client": {
+    "version": "3.40.0",
+    "build": 283
+  },
+  "browser": {
+    "family": "Chromium",
+    "surface": "In-app browser"
+  },
+  "server": {
+    "kind": "local Symfony development server",
+    "origin": "http://127.0.0.1:8787",
+    "projectID": 4,
+    "projectName": "Private research project",
+    "authentication": "loopback-only debug auto-login"
+  },
+  "profiles": [
+    {
+      "id": "desktop",
+      "viewport": {"width": 1440, "height": 900},
+      "clusters": {
+        "R3-T1": "pass",
+        "R3-T2": "pass",
+        "R3-T3": "pass",
+        "R3-T4": "pass"
+      },
+      "signals": [
+        "restored object, group, tag, text, URL and light-table component windows",
+        "component help and editor toolbar actions remained reachable",
+        "project picker returned to the active workspace without a write",
+        "German to English to German live translation completed",
+        "project settings and the read-only operational dashboard rendered"
+      ],
+      "console": {
+        "errors": 0,
+        "unexpectedWarnings": 0,
+        "knownWarnings": 5,
+        "knownWarning": "Legacy layers with empty polygon data were skipped"
+      }
+    },
+    {
+      "id": "narrow",
+      "viewport": {"width": 1024, "height": 768},
+      "clusters": {
+        "R3-T1": "pass",
+        "R3-T2": "pass",
+        "R3-T3": "pass",
+        "R3-T4": "pass"
+      },
+      "signals": [
+        "project cards and settings navigation remained reachable without page-level horizontal overflow",
+        "operational status cards retained readable responsive layout",
+        "ten restored component windows and their dock actions remained available",
+        "workspace frames were fitted after the viewport changed so title-bar and metadata actions stayed reachable",
+        "document and body scroll widths matched the 1024 pixel viewport"
+      ],
+      "console": {
+        "errors": 0,
+        "unexpectedWarnings": 0,
+        "knownWarnings": 5,
+        "knownWarning": "Legacy layers with empty polygon data were skipped"
+      }
+    }
+  ]
+}

@@ -1,0 +1,341 @@
+{
+  "schemaVersion": 1,
+  "source": "tests/fixtures/legacy-rest-routes.json",
+  "reviewedAt": "2026-08-01",
+  "globalEvidence": [
+    "tests/js/LegacyServiceRouteContract.test.js",
+    "tests/js/ApiAuthorizationPolicy.test.js"
+  ],
+  "families": [
+    {
+      "id": "publication-delivery",
+      "access": ["public", "publication-token", "basic"],
+      "mode": "delivery",
+      "guarantees": [
+        "route", "public-access", "token-authorization", "authentication", "authorization",
+        "status", "payload", "failure", "project-isolation", "binary-integrity", "bounded-memory"
+      ],
+      "evidence": [
+        "tests/js/LegacyMediaDeliveryContract.test.js",
+        "tests/php/legacy_media_delivery_contract.php",
+        "tests/js/PublicationMemorySafety.test.js",
+        "tests/php/legacy_publication_read_model.php",
+        "tests/js/AsyncExportFeature.test.js",
+        "tests/php/legacy_export_jobs.php"
+      ],
+      "contracts": [
+        "GET publication/{id}/yendapub.settings.json",
+        "GET publication/{id}/projectdata.json",
+        "POST publication/{id}/export",
+        "GET publication/{id}/img/{uuid}.jpg",
+        "GET publication/{id}/img/{uuid}_{size}.jpg"
+      ]
+    },
+    {
+      "id": "service-version",
+      "access": ["public"],
+      "mode": "read",
+      "guarantees": ["route", "public-access", "status", "payload", "failure", "content-type"],
+      "evidence": ["tests/js/ApiAuthorizationPolicy.test.js", "tests/php/legacy_endpoint_authorization.php"],
+      "contracts": [
+        "GET getVersionID",
+        "GET getClientVersionID"
+      ]
+    },
+    {
+      "id": "login-and-project-discovery",
+      "access": ["basic"],
+      "mode": "read",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "secret-redaction", "project-isolation"
+      ],
+      "evidence": ["tests/js/LegacyLoginProjectContract.test.js", "tests/php/legacy_login_project_contract.php"],
+      "contracts": [
+        "GET authenticate",
+        "GET getCurrentRole/{id}",
+        "GET getProjects"
+      ]
+    },
+    {
+      "id": "user-and-role-administration",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "secret-redaction", "project-isolation"
+      ],
+      "evidence": [
+        "tests/js/LegacyProjectRoleAuthorization.test.js",
+        "tests/php/legacy_project_role_authorization.php",
+        "tests/js/UserAccountFeature.test.js",
+        "tests/php/legacy_user_account_contract.php"
+      ],
+      "contracts": [
+        "GET adminGetRoleInProject/user/{userID}/project/{projectID}",
+        "POST sysopCreateUser",
+        "GET adminGetUserByID/{userID}",
+        "GET adminGetUserByUserName/{userName}",
+        "PATCH updateUser",
+        "PATCH updateUserPassword/{userID}",
+        "DELETE sysopDeleteUser/{userID}",
+        "GET sysopGetProjectsForUser/{userID}",
+        "PATCH adminSetProjectRole/project/{projectID}/user/{userID}/role/{role}",
+        "POST adminAddUserToProject/project/{projectID}/user/{userID}/role/{role}",
+        "DELETE adminRemoveUserFromProject/project/{projectID}/user/{userID}",
+        "POST sysopAddUserToProject/project/{projectID}/user/{userID}/role/{role}",
+        "DELETE sysopRemoveUserFromProject/project/{projectID}/user/{userID}",
+        "GET sysopGetUsers",
+        "GET adminGetUsers",
+        "GET sysopGetUsersForProject/{projectID}",
+        "GET adminGetProjectUsers/{projectID}"
+      ]
+    },
+    {
+      "id": "sysop-project-lifecycle",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "rollback", "post-commit-media"
+      ],
+      "evidence": ["tests/js/LegacyProjectLifecycleContract.test.js", "tests/php/legacy_project_lifecycle_contract.php"],
+      "contracts": [
+        "POST sysopCreateProject/{adminUsername}/language/{defaultLanguage}",
+        "POST sysopUpdateProjectQuota/project/{projectID}/quota/{quota}",
+        "DELETE sysopDeleteProject/{projectID}"
+      ]
+    },
+    {
+      "id": "project-language-lifecycle",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "notifications", "rollback", "bounded-memory"
+      ],
+      "evidence": [
+        "tests/js/LegacyProjectLanguageLifecycleContract.test.js",
+        "tests/php/legacy_project_language_lifecycle_contract.php"
+      ],
+      "contracts": [
+        "POST adminAddLanguageToProject/project/{projectID}/language/{language}",
+        "DELETE adminRemoveLanguageFromProject/project/{projectID}/language/{language}"
+      ]
+    },
+    {
+      "id": "template-and-field-lifecycle",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "notifications", "rollback", "bounded-memory"
+      ],
+      "evidence": ["tests/js/LegacyTemplateLifecycleContract.test.js", "tests/php/legacy_template_lifecycle_contract.php"],
+      "contracts": [
+        "POST adminAddTemplateToProject/project/{projectID}",
+        "GET adminUpdateTemplate/template/{templateID}/templateURI/{templateURI}/templateURL/{templateURL}",
+        "PATCH adminUpdateTemplateSortOrder/{templateID}",
+        "DELETE adminRemoveTemplateFromProject/{templateID}",
+        "POST adminAddSetToTemplate/template/{templateID}",
+        "POST adminCreateSetDisplayName/set/{setID}",
+        "PATCH adminUpdateSetDisplayName/set/{setID}",
+        "DELETE adminRemoveSetFromTemplate/{setID}"
+      ]
+    },
+    {
+      "id": "project-settings-and-preferences",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "notifications", "rollback", "project-isolation"
+      ],
+      "evidence": [
+        "tests/js/LegacyProjectSettingsStateContract.test.js",
+        "tests/php/legacy_project_settings_state_contract.php",
+        "tests/js/LegacyPreferenceLifecycleContract.test.js",
+        "tests/php/legacy_preference_lifecycle_contract.php",
+        "tests/js/LegacyGroupBrowserAuthorization.test.js",
+        "tests/php/legacy_multi_resource_mutation_contract.php"
+      ],
+      "contracts": [
+        "GET getProject/{projectID}",
+        "PATCH updateProjectMetadata/{projectID}",
+        "PATCH updateProjectStartElement/project/{projectID}/base/{baseID}",
+        "PATCH updateProjectDefaultLanguage/project/{projectID}/language/{language}",
+        "POST createPreference/project/{projectID}",
+        "PATCH updatePreference/pref/{prefID}",
+        "DELETE deletePreference/{prefID}"
+      ]
+    },
+    {
+      "id": "project-content-catalog",
+      "access": ["basic"],
+      "mode": "read",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "project-isolation", "serializer-shape"
+      ],
+      "evidence": [
+        "tests/js/LegacyGroupBrowserAuthorization.test.js",
+        "tests/php/legacy_group_browser_authorization.php",
+        "tests/js/LegacyContentEditorAuthorization.test.js",
+        "tests/php/legacy_content_editor_contract.php",
+        "tests/js/PeTALExportBuilder.test.js"
+      ],
+      "contracts": [
+        "GET getImportGroup/{projectID}",
+        "GET getTrashGroup/{projectID}",
+        "GET getProjectTextElements/{projectID}",
+        "GET getProjectLightTableElements/{projectID}",
+        "GET getBaseElementByUUID/project/{projectID}/uuid/{uuid}",
+        "GET getBaseElement/{baseID}"
+      ]
+    },
+    {
+      "id": "object-view-layer-and-media",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "notifications", "project-isolation", "binary-integrity", "legacy-polygon-bytes"
+      ],
+      "evidence": [
+        "tests/js/LegacyContentEditorAuthorization.test.js",
+        "tests/php/legacy_content_editor_contract.php",
+        "tests/js/LegacyMediaDeliveryContract.test.js",
+        "tests/php/legacy_media_delivery_contract.php",
+        "tests/js/PeTALMediaRoundTripContract.test.js",
+        "tests/php/legacy_petal_media_roundtrip_contract.php"
+      ],
+      "contracts": [
+        "POST createObject/project/{projectID}/uuid/{uuid}",
+        "PATCH updateObjectSortOrder/object/{objectID}/sortorder/{sortOrder}",
+        "POST createView/object/{objectID}/filename/{filename}/repository/{repositoryIDString}/uuid/{uuid}",
+        "PATCH setDefaultView/object/{objectID}/content/{contentID}",
+        "PATCH updateContentOwner/object/{objectID}/content/{contentID}",
+        "DELETE removeDefaultView/object/{objectID}",
+        "PATCH updateViewSortOrder/view/{viewID}/sortorder/{sortOrder}",
+        "GET getImage/{baseID}/{size}",
+        "GET getScaledImage/{baseID}/{scale}",
+        "POST createInscription/object/{objectID}/uuid/{uuid}",
+        "POST createLayer/{viewID}",
+        "PATCH updateLayerProperties",
+        "DELETE removeLayer/{layerID}",
+        "PATCH setLayerLink/layer/{layerID}/link/{linkID}",
+        "DELETE removeLayerLink/{layerID}"
+      ]
+    },
+    {
+      "id": "text-url-and-light-table",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "notifications", "project-isolation", "direct-field-compatibility"
+      ],
+      "evidence": [
+        "tests/js/LegacyContentEditorAuthorization.test.js",
+        "tests/php/legacy_content_editor_contract.php",
+        "tests/js/YLLightTableXML.test.js"
+      ],
+      "contracts": [
+        "POST createURL/{projectID}",
+        "PATCH updateURL",
+        "POST createText/project/{projectID}/uuid/{uuid}",
+        "POST createLightTable/{projectID}",
+        "PATCH updateLightTable"
+      ]
+    },
+    {
+      "id": "tag-lifecycle",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "notifications", "project-isolation"
+      ],
+      "evidence": ["tests/js/LegacyTagExplorerAuthorization.test.js", "tests/php/legacy_tag_explorer_contract.php"],
+      "contracts": [
+        "GET getTagGroups/{projectID}",
+        "DELETE deleteTagGroup/{baseID}",
+        "POST createTagGroup/project/{projectID}/uuid/{uuid}"
+      ]
+    },
+    {
+      "id": "groups-memberships-and-trash",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "notifications", "rollback", "project-isolation", "post-commit-media"
+      ],
+      "evidence": [
+        "tests/js/LegacyGroupBrowserAuthorization.test.js",
+        "tests/php/legacy_multi_resource_mutation_contract.php",
+        "tests/js/LegacyTagExplorerAuthorization.test.js",
+        "tests/php/legacy_tag_explorer_contract.php",
+        "tests/js/LegacyTrashLifecycleContract.test.js",
+        "tests/php/legacy_trash_lifecycle_contract.php",
+        "tests/js/LegacyHardDeleteLifecycleContract.test.js",
+        "tests/php/legacy_hard_delete_lifecycle_contract.php"
+      ],
+      "contracts": [
+        "DELETE deleteFromProject/project/{projectID}/base/{baseID}",
+        "GET getTagIDsForBase/{baseID}",
+        "GET getTagIDsForBaseUUID/project/{projectID}/uuid/{uuid}",
+        "GET getTagCountForBase/{baseID}",
+        "GET getTagCountForBaseUUID/project/{projectID}/uuid/{uuid}",
+        "GET getGroups/{projectID}",
+        "POST createGroup/project/{projectID}/uuid/{uuid}",
+        "PATCH updateGroupSortOrder/group/{groupID}/sortorder/{sortOrder}",
+        "DELETE deleteGroup/{groupID}",
+        "GET getGroupContentQuickInfo/{groupID}",
+        "GET getBaseQuickInfo/{baseID}",
+        "GET getBaseQuickInfoByUUID/project/{projectID}/uuid/{uuid}",
+        "GET moveToGroup/{baseID}/from/{fromGroupID}/to/{toGroupID}",
+        "GET copyToGroup/{baseID}/to/{groupID}",
+        "GET moveToTrash/{baseID}",
+        "GET removeFromGroup/{baseID}/group/{groupID}"
+      ]
+    },
+    {
+      "id": "search",
+      "access": ["basic"],
+      "mode": "read",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "project-isolation", "java-semantics"
+      ],
+      "evidence": [
+        "tests/js/LegacySearchAuthorization.test.js",
+        "tests/php/legacy_search_authorization.php",
+        "tests/js/LegacySearchSemantics.test.js",
+        "tests/php/legacy_search_semantics.php",
+        "tests/js/SearchFeature.test.js"
+      ],
+      "contracts": [
+        "GET simpleSearch/project/{projectID}/text/{text}/language/{language}",
+        "GET fieldSearch/project/{projectID}/fields/{text}/language/{language}",
+        "GET rebuildSearchIndex/project/{projectID}"
+      ]
+    },
+    {
+      "id": "flex-metadata",
+      "access": ["basic"],
+      "mode": "workflow",
+      "guarantees": [
+        "route", "authentication", "authorization", "status", "payload", "failure", "persistence", "side-effects",
+        "notifications", "rollback", "project-isolation", "legacy-rich-text-bytes"
+      ],
+      "evidence": [
+        "tests/js/LegacyFlexMetadataLifecycleContract.test.js",
+        "tests/php/legacy_flex_metadata_lifecycle_contract.php"
+      ],
+      "contracts": [
+        "POST createFlexMetadataRecord/{baseID}/language/{language}",
+        "GET getFlexMetadataRecords/{baseID}",
+        "PATCH updateFlexMetadataRecords",
+        "PATCH updateFlexMetadataRecord"
+      ]
+    }
+  ]
+}

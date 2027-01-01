@@ -1,0 +1,128 @@
+{
+  "profile": "yenda-docker-self-hosting-contract-v1",
+  "slice": "F5-T0",
+  "auditedAt": "2026-08-24",
+  "implementationStatus": "architecture-only",
+  "runtimeDistributionPresent": false,
+  "compatibility": {
+    "authoritativeModel": "HyperImage/Yenda legacy database and media tree",
+    "legacyRouteCount": 99,
+    "legacyApiUnchanged": true,
+    "petalRoundTripUnchanged": true,
+    "normalStartupMayMutateSchema": false,
+    "normalStartupMayInitializeResearchData": false,
+    "publicIiifDefault": false
+  },
+  "qualificationBaseline": {
+    "dockerEngine": "29.7.2",
+    "dockerDesktop": "4.87.0",
+    "dockerCompose": "5.4.0",
+    "architectures": ["linux/amd64", "linux/arm64"],
+    "hostModes": ["loopback-evaluation", "https-reverse-proxy"]
+  },
+  "identity": {
+    "applicationUid": 10001,
+    "applicationGid": 10001,
+    "databaseUid": 10002,
+    "databaseGid": 10002,
+    "existingNonEmptyPathsAreRecursivelyReowned": false
+  },
+  "topology": {
+    "networks": [
+      {"name": "ingress", "internal": false, "members": ["web"]},
+      {"name": "backend", "internal": true, "members": ["web", "database", "notifications", "jobs", "setup"]}
+    ],
+    "services": [
+      {"name": "bootstrap", "mode": "one-shot", "ordinaryStartup": true, "schemaPrivileges": false, "hostPorts": [], "purpose": "Generate missing per-service secrets and prepare only new empty data-directory leaves."},
+      {"name": "database", "mode": "long-running", "ordinaryStartup": true, "schemaPrivileges": false, "hostPorts": [], "purpose": "Run the pinned MariaDB data service on the internal network."},
+      {"name": "setup", "mode": "claimable-only coordinator", "ordinaryStartup": true, "schemaPrivileges": true, "hostPorts": [], "purpose": "Accept one proof-gated first-run transaction over a private Unix socket; remain inert outside CLAIMABLE or PROVISIONING."},
+      {"name": "web", "mode": "long-running", "ordinaryStartup": true, "schemaPrivileges": false, "hostPorts": [8080], "purpose": "Serve the built browser application, Symfony API and websocket reverse proxy."},
+      {"name": "notifications", "mode": "long-running", "ordinaryStartup": true, "schemaPrivileges": false, "hostPorts": [], "purpose": "Run app:legacy-notification-server on the internal network."},
+      {"name": "jobs", "mode": "long-running", "ordinaryStartup": true, "schemaPrivileges": false, "hostPorts": [], "purpose": "Resume and process legacy export and Publication preview jobs outside the web process."},
+      {"name": "ops", "mode": "explicit-run-only", "ordinaryStartup": false, "schemaPrivileges": false, "hostPorts": [], "purpose": "Run read-only preflight by default and separately confirmation-gated backup, restore or upgrade operations."}
+    ],
+    "publishedPorts": [
+      {"service": "web", "container": 8080, "host": 8080, "defaultAddress": "127.0.0.1"}
+    ],
+    "forbiddenMounts": ["/var/run/docker.sock", "host filesystem root", "application source as writable"],
+    "forbiddenPublishedPorts": [3306, 8081]
+  },
+  "persistentStores": [
+    {"id": "database", "target": "/data/database", "class": "authoritative", "backup": "required-coordinated", "owner": "10002:10002", "sources": ["DATABASE_URL", "yl* legacy tables", "additive credential and Publication registries"]},
+    {"id": "media", "target": "/data/media", "class": "authoritative", "backup": "required-coordinated", "owner": "10001:10001", "sources": ["YENDA_STORAGE_DIR", "P*/V* legacy media tree"]},
+    {"id": "publications", "target": "/data/publications", "class": "immutable-publication", "backup": "required-coordinated", "owner": "10001:10001", "sources": ["YENDA_PUBLICATION_STORAGE_DIR", "validated candidates", "sealed revisions", "media CAS"]},
+    {"id": "installation", "target": "/data/application-state/installation", "class": "installation", "backup": "required-coordinated", "owner": "10001:10001", "sources": ["bootstrap state", "installation identity", "schema compatibility manifest", "version history"]},
+    {"id": "secrets", "target": "/data/secrets", "class": "security", "backup": "required-separate-encrypted", "owner": "service-scoped", "sources": ["APP_SECRET", "database credentials", "MFA/passkey encryption keys", "password rollback key", "setup proof"]},
+    {"id": "sessions", "target": "/data/application-state/sessions", "class": "security-transient", "backup": "exclude-and-invalidate", "owner": "10001:10001", "sources": ["PHP session.save_path", "YENDASESSID"]},
+    {"id": "session-revocations", "target": "/data/application-state/browser-session-revocations", "class": "security", "backup": "required-coordinated", "owner": "10001:10001", "sources": ["var/browser-session-revocations"]},
+    {"id": "browser-mfa", "target": "/data/application-state/browser-mfa", "class": "security", "backup": "required-coordinated", "owner": "10001:10001", "sources": ["var/browser-mfa"]},
+    {"id": "browser-passkeys", "target": "/data/application-state/browser-passkeys", "class": "security", "backup": "required-coordinated", "owner": "10001:10001", "sources": ["var/browser-passkeys"]},
+    {"id": "account-security-events", "target": "/data/application-state/account-security-events", "class": "security-audit", "backup": "required-coordinated", "owner": "10001:10001", "sources": ["var/account-security-events"]},
+    {"id": "recovery-tokens", "target": "/data/application-state/account-recovery-tokens", "class": "security-transient", "backup": "exclude-and-invalidate", "owner": "10001:10001", "sources": ["var/account-recovery-tokens"]},
+    {"id": "notification-tokens", "target": "/data/application-state/browser-notification-tokens", "class": "security-transient", "backup": "exclude-and-invalidate", "owner": "10001:10001", "sources": ["var/browser-notification-tokens"]},
+    {"id": "rate-limits", "target": "/data/application-state/security-rate-limits", "class": "security-transient", "backup": "exclude-and-reset-conservatively", "owner": "10001:10001", "sources": ["var/security-rate-limits"]},
+    {"id": "notification-outbox", "target": "/data/application-state/legacy-notifications", "class": "recoverable-queue", "backup": "exclude-and-reconcile", "owner": "10001:10001", "sources": ["var/legacy-notifications/outbox"]},
+    {"id": "export-jobs", "target": "/data/application-state/legacy-export-jobs", "class": "recoverable-queue", "backup": "exclude-and-reconcile", "owner": "10001:10001", "sources": ["var/legacy-export-jobs"]},
+    {"id": "publication-preview-jobs", "target": "/data/application-state/publication-preview-jobs", "class": "recoverable-queue", "backup": "exclude-and-reconcile", "owner": "10001:10001", "sources": ["var/publication-preview-jobs"]},
+    {"id": "operational-evidence", "target": "/data/application-state/operational", "class": "operational", "backup": "optional", "owner": "10001:10001", "sources": ["var/operational-assurance", "var/operational-incidents", "var/operational-status", "var/log"]},
+    {"id": "research-search", "target": "/data/application-state/research-search", "class": "derived", "backup": "rebuild", "owner": "10001:10001", "sources": ["YENDA_RESEARCH_SEARCH_DIR", "var/research-search"]}
+  ],
+  "startupStateMachine": {
+    "states": ["UNPROVISIONED", "CLAIMABLE", "PROVISIONING", "READY", "RECOVERY_REQUIRED", "INCOMPATIBLE"],
+    "transitions": [
+      {"from": "UNPROVISIONED", "to": "CLAIMABLE", "trigger": "bootstrap-secrets-and-empty-leaves", "schemaMutation": false},
+      {"from": "CLAIMABLE", "to": "PROVISIONING", "trigger": "validated-first-run-claim", "schemaMutation": false},
+      {"from": "PROVISIONING", "to": "READY", "trigger": "explicit-empty-install-and-validation", "schemaMutation": true},
+      {"from": "PROVISIONING", "to": "CLAIMABLE", "trigger": "verified-clean-rollback-of-new-empty-install", "schemaMutation": true},
+      {"from": "PROVISIONING", "to": "RECOVERY_REQUIRED", "trigger": "partial-install-cannot-be-proven-clean", "schemaMutation": false},
+      {"from": "READY", "to": "INCOMPATIBLE", "trigger": "state-newer-or-schema-profile-mismatch", "schemaMutation": false}
+    ],
+    "terminalFailClosedStates": ["RECOVERY_REQUIRED", "INCOMPATIBLE"],
+    "ordinaryStartupAllowed": ["read compatibility manifests", "generate absent secrets only before claim", "prepare new empty leaves", "start services", "run read-only health checks"],
+    "ordinaryStartupForbidden": ["doctrine:migrations:migrate", "doctrine:schema:update", "doctrine:schema:create", "database import", "fixture load", "schema profile install", "project creation", "sysop creation", "data normalization", "recursive chown of non-empty paths"]
+  },
+  "backupContract": {
+    "maintenanceBoundary": "write-blocked with bounded drain before snapshot",
+    "requiredStoreIds": ["database", "media", "publications", "installation", "secrets", "session-revocations", "browser-mfa", "browser-passkeys", "account-security-events"],
+    "manifest": ["format version", "Yenda version and build", "image digests", "schema profiles", "installation identity", "timestamps", "artifact sizes", "SHA-256 per artifact", "completion marker"],
+    "restorePreconditions": ["complete manifest", "all hashes valid", "compatible target version", "sufficient free space", "staged extraction", "typed confirmation for non-empty target", "pre-restore safety backup"],
+    "databaseDumpAloneIsBackup": false
+  },
+  "healthContract": {
+    "livenessMayMutate": false,
+    "readinessMayMutate": false,
+    "checks": ["application", "database", "legacy schema compatibility", "media storage", "publication storage when enabled", "notifications", "jobs", "installation state", "free space"],
+    "states": ["available", "degraded", "unavailable", "unknown", "not-configured"]
+  },
+  "failurePolicy": {
+    "databaseUnavailable": "web stays unready and retries with bounded backoff; no bootstrap transition",
+    "diskFull": "new writes fail before commit where possible; no cleanup or truncation is attempted",
+    "permissionMismatch": "startup fails with exact leaf and expected UID/GID; no recursive repair",
+    "workerInterrupted": "persistent queued/running state is reconciled before retry",
+    "secretMissingAfterClaim": "fail closed; never regenerate identity or encryption secrets",
+    "oversizedUpload": "reject before application processing using aligned proxy and PHP limits",
+    "resourceExhaustion": "bounded memory, CPU/PID limits and job concurrency; health reports degradation"
+  },
+  "threats": [
+    {"id": "T-FIRST-VISITOR", "boundary": "remote first-run takeover", "control": "Loopback-only claim or generated one-time setup proof; rate limit, CSRF and concurrency lock."},
+    {"id": "T-STARTUP-WRITE", "boundary": "implicit schema/data mutation", "control": "Read-only startup compatibility gate; setup/upgrade are separate states and commands."},
+    {"id": "T-SECRET-DEFAULT", "boundary": "default or logged credentials", "control": "Random file-backed per-service secrets, restrictive modes and redacted diagnostics."},
+    {"id": "T-VOLUME-LOSS", "boundary": "container or volume disposal", "control": "Explicit host data directory, no destructive down instructions and fingerprinted lifecycle tests."},
+    {"id": "T-PERMISSION-REPAIR", "boundary": "recursive ownership damage", "control": "Fixed IDs; mutate only new empty leaves; fail closed on existing mismatches."},
+    {"id": "T-DOCKER-SOCKET", "boundary": "host takeover", "control": "No service mounts the Docker socket or requires daemon API access."},
+    {"id": "T-DATABASE-EXPOSURE", "boundary": "remote database access", "control": "Internal network only, no host port and service-scoped credentials."},
+    {"id": "T-PUBLIC-IIIF", "boundary": "private research disclosure", "control": "Public gate remains off by default and still requires a PUBLISHED immutable Revision."},
+    {"id": "T-REMOTE-CONTENT", "boundary": "SSRF or unsafe imported resources", "control": "No remote IIIF import in F5; PeTAL remains bounded local upload processing."},
+    {"id": "T-SUPPLY-CHAIN", "boundary": "mutable or compromised images", "control": "Pinned releases/digests, SBOM, provenance, scanning and two-architecture qualification before F5-T6."},
+    {"id": "T-RESTORE-TRAVERSAL", "boundary": "malicious backup paths or overwrite", "control": "Manifest allow-list, traversal-safe staging, target validation and failure-atomic switch."},
+    {"id": "T-RESOURCE-EXHAUSTION", "boundary": "oversized media/jobs/manifests", "control": "Aligned size limits, quotas, bounded workers, resource limits and free-space preflight."}
+  ],
+  "auditedGaps": [
+    {"id": "G-BASE-SCHEMA", "blocks": "F5-T2", "finding": "No canonical reviewed installer for the complete legacy base schema exists in this repository."},
+    {"id": "G-SETUP", "blocks": "F5-T2", "finding": "No server-authoritative installation state or first-run coordinator exists."},
+    {"id": "G-JOB-DISPATCH", "blocks": "F5-T1", "finding": "Export and Publication preview work is launched as detached PHP children of web requests rather than by a resumable container worker."},
+    {"id": "G-SESSIONS", "blocks": "F5-T1", "finding": "Native PHP session storage has no explicit container-persistent save_path."},
+    {"id": "G-BACKUP", "blocks": "F5-T4", "finding": "Operational evidence exists, but no coordinated Yenda backup/restore implementation exists."},
+    {"id": "G-CONTAINER-PREFLIGHT", "blocks": "F5-T1", "finding": "Current production preflight intentionally requires existing data and rejects the unclaimed empty-install state."}
+  ]
+}

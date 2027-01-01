@@ -1,0 +1,158 @@
+#!/bin/sh
+set -eu
+
+usage() {
+    cat <<'EOF'
+Usage:
+  bin/yenda-release verify RELEASE.json
+  bin/yenda-release configure RELEASE.json .env.docker
+
+Verification is read-only. It requires jq, Docker Buildx and Cosign, verifies
+the fixed release identity policy, both OCI platforms, attached SPDX/provenance
+and keyless signatures, and never accepts a mutable tag in place of a digest.
+EOF
+}
+
+fail() {
+    printf 'Yenda release verification refused: %s\n' "$*" >&2
+    exit 78
+}
+
+command=${1:-help}
+[ "$#" -eq 0 ] || shift
+bundle=${1:-}
+[ "$#" -eq 0 ] || shift
+environment_file=${1:-}
+[ "$#" -eq 0 ] || shift
+[ "$#" -eq 0 ] || { usage >&2; exit 64; }
+
+require_tool() {
+    command -v "$1" >/dev/null 2>&1 || fail "$1 is required."
+}
+
+field() {
+    jq -er "$1" "$bundle"
+}
+
+validate_bundle() {
+    [ -n "$bundle" ] && [ -f "$bundle" ] && [ ! -L "$bundle" ] && [ -r "$bundle" ] || fail 'Use a readable regular release bundle.'
+    [ "$(wc -c < "$bundle" | tr -d ' ')" -le 131072 ] || fail 'The release bundle is oversized.'
+    jq -e '
+      (keys | sort) == (["attestations","build","images","platforms","policy","profile","signature","source","version"] | sort)
+      and .profile == "yenda-oci-release-v1"
+      and (.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))
+      and (.build | type == "number" and . >= 1 and floor == .)
+      and .platforms == ["linux/amd64", "linux/arm64"]
+      and (.source | keys | sort) == (["created","lockSha256","repository","revision","tag"] | sort)
+      and .source.repository == "https://github.com/jmloebel/yenda"
+      and .source.tag == ("v" + .version)
+      and (.source.revision | test("^[0-9a-f]{40}$"))
+      and (.source.created | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"))
+      and (.source.lockSha256 | keys | sort) == (["Dockerfile","composer.lock","docker/mariadb/Dockerfile","package-lock.json","resources/docker/release-contract-v1.json","symfony.lock"] | sort)
+      and ([.source.lockSha256[]] | all(test("^[0-9a-f]{64}$")))
+      and (.images | keys | sort) == (["application","database"] | sort)
+      and (.images.application | keys | sort) == (["digest","platformDigests","repository"] | sort)
+      and (.images.database | keys | sort) == (["digest","platformDigests","repository"] | sort)
+      and (.images.application.platformDigests | keys | sort) == (["linux/amd64","linux/arm64"] | sort)
+      and (.images.database.platformDigests | keys | sort) == (["linux/amd64","linux/arm64"] | sort)
+      and .images.application.repository == "ghcr.io/jmloebel/yenda"
+      and .images.database.repository == "ghcr.io/jmloebel/yenda-mariadb"
+      and ([.images.application.digest, .images.database.digest,
+            .images.application.platformDigests["linux/amd64"], .images.application.platformDigests["linux/arm64"],
+            .images.database.platformDigests["linux/amd64"], .images.database.platformDigests["linux/arm64"]]
+           | all(test("^sha256:[0-9a-f]{64}$")))
+      and (.signature | keys | sort) == (["identity","issuer"] | sort)
+      and .signature.issuer == "https://token.actions.githubusercontent.com"
+      and .signature.identity == ("https://github.com/jmloebel/yenda/.github/workflows/release-oci.yml@refs/tags/v" + .version)
+      and (.attestations | keys | sort) == (["provenance","sbom"] | sort)
+      and .attestations.sbom == "https://spdx.dev/Document"
+      and .attestations.provenance == "https://slsa.dev/provenance/v1"
+      and (.policy | keys | sort) == (["criticalVulnerabilities","highVulnerabilities","latestTagPublished","mutableMajorTag"] | sort)
+      and .policy.criticalVulnerabilities == 0
+      and .policy.highVulnerabilities == 0
+      and .policy.latestTagPublished == false
+      and .policy.mutableMajorTag == (.version | split(".")[0])
+    ' "$bundle" >/dev/null || fail 'The release bundle shape or trust policy is invalid.'
+}
+
+verify_index() {
+    role=$1
+    repository=$(field ".images.$role.repository")
+    index_digest=$(field ".images.$role.digest")
+    amd64=$(field ".images.$role.platformDigests[\"linux/amd64\"]")
+    arm64=$(field ".images.$role.platformDigests[\"linux/arm64\"]")
+    reference="$repository@$index_digest"
+    issuer=$(field '.signature.issuer')
+    identity=$(field '.signature.identity')
+
+    cosign verify \
+        --certificate-identity "$identity" \
+        --certificate-oidc-issuer "$issuer" \
+        "$reference" >/dev/null || fail "$role image signature is invalid."
+
+    docker buildx imagetools inspect "$reference" --raw \
+      | jq -e --arg amd64 "$amd64" --arg arm64 "$arm64" '
+          .schemaVersion == 2
+          and ([.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64") | .digest] == [$amd64])
+          and ([.manifests[] | select(.platform.os == "linux" and .platform.architecture == "arm64") | .digest] == [$arm64])
+          and ([.manifests[] | select(.platform.os == "linux" and (.platform.architecture != "amd64" and .platform.architecture != "arm64" and .platform.architecture != "unknown"))] | length == 0)
+        ' >/dev/null || fail "$role image platform inventory differs from the signed bundle."
+
+    docker buildx imagetools inspect "$reference" --format '{{json .SBOM}}' \
+      | jq -e '. != null and . != {} and . != []' >/dev/null || fail "$role image has no attached SPDX SBOM."
+    docker buildx imagetools inspect "$reference" --format '{{json .Provenance}}' \
+      | jq -e '. != null and . != {} and . != []' >/dev/null || fail "$role image has no attached build provenance."
+}
+
+verify() {
+    require_tool jq
+    require_tool docker
+    require_tool cosign
+    docker buildx version >/dev/null 2>&1 || fail 'The Docker Buildx plugin is required.'
+    validate_bundle
+    signature_bundle="${bundle}.sigstore.json"
+    [ -f "$signature_bundle" ] && [ ! -L "$signature_bundle" ] && [ -r "$signature_bundle" ] \
+        || fail 'The signed release bundle evidence is unavailable.'
+    cosign verify-blob "$bundle" \
+        --bundle "$signature_bundle" \
+        --certificate-identity "$(field '.signature.identity')" \
+        --certificate-oidc-issuer "$(field '.signature.issuer')" >/dev/null \
+        || fail 'The release bundle signature is invalid.'
+    verify_index application
+    verify_index database
+    printf 'Verified Yenda %s · Build %s: signed linux/amd64 + linux/arm64 images, SPDX SBOM and provenance.\n' \
+        "$(field '.version')" "$(field '.build')"
+}
+
+configure() {
+    [ -n "$environment_file" ] || { usage >&2; exit 64; }
+    if [ -e "$environment_file" ]; then
+        [ -f "$environment_file" ] && [ ! -L "$environment_file" ] || fail 'The Docker environment path is not a regular file.'
+    else
+        fail 'Create .env.docker from .env.docker.example before selecting a release.'
+    fi
+    verify
+    directory=$(CDPATH= cd -- "$(dirname -- "$environment_file")" && pwd)
+    temporary=$(mktemp "$directory/.yenda-release-env.XXXXXX")
+    trap 'rm -f -- "$temporary"' EXIT HUP INT TERM
+    awk '!/^YENDA_(APPLICATION_IMAGE_REPOSITORY|APPLICATION_DIGEST_SUFFIX|IMAGE_TAG|DATABASE_IMAGE_REPOSITORY|DATABASE_DIGEST_SUFFIX|DATABASE_IMAGE_TAG)=/' "$environment_file" > "$temporary"
+    {
+        printf 'YENDA_APPLICATION_IMAGE_REPOSITORY=%s\n' "$(field '.images.application.repository')"
+        printf 'YENDA_IMAGE_TAG=%s\n' "$(field '.version')"
+        printf 'YENDA_APPLICATION_DIGEST_SUFFIX=@%s\n' "$(field '.images.application.digest')"
+        printf 'YENDA_DATABASE_IMAGE_REPOSITORY=%s\n' "$(field '.images.database.repository')"
+        printf 'YENDA_DATABASE_IMAGE_TAG=%s\n' "$(field '.version')"
+        printf 'YENDA_DATABASE_DIGEST_SUFFIX=@%s\n' "$(field '.images.database.digest')"
+    } >> "$temporary"
+    chmod 0600 "$temporary"
+    mv -f -- "$temporary" "$environment_file"
+    trap - EXIT HUP INT TERM
+    printf 'Pinned %s to Yenda %s by immutable application and database digests.\n' "$environment_file" "$(field '.version')"
+}
+
+case "$command" in
+    verify) verify ;;
+    configure) configure ;;
+    help|-h|--help) usage ;;
+    *) usage >&2; exit 64 ;;
+esac

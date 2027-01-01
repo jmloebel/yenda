@@ -1,0 +1,51 @@
+# TEMPLATE: replace hostname, certificate paths and PHP-FPM socket, then test.
+<VirtualHost *:443>
+    ServerName research.example.org
+    DocumentRoot /srv/yenda/app/public
+    DirectoryIndex index.php index.html
+    SSLEngine on
+    SSLCertificateFile /etc/letsencrypt/live/research.example.org/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/research.example.org/privkey.pem
+    TraceEnable Off
+    LimitRequestBody 545259520
+
+    <Directory /srv/yenda/app/public>
+        Options -Indexes -Includes -ExecCGI +FollowSymLinks
+        AllowOverride None
+        Require all granted
+        RewriteEngine On
+        RewriteCond %{REQUEST_URI} =/sysop
+        RewriteRule ^sysop$ /sysop/ [R=308,L]
+        RewriteCond %{REQUEST_URI} "^/+(?:\.env(?:[./]|$)|\.(?:git|svn|hg|aws|ssh)(?:/|$)|wp-admin(?:/|$)|wp-login\.php(?:/|$)|xmlrpc\.php(?:/|$)|phpmyadmin(?:/|$)|vendor(?:/|$)|composer\.(?:json|lock)$|server-(?:status|info)$)" [NC]
+        RewriteRule ^ - [R=404,L]
+        FallbackResource /index.php
+        <FilesMatch "\.php$">
+            SetHandler "proxy:unix:/run/php/php8.5-fpm.sock|fcgi://localhost/"
+        </FilesMatch>
+    </Directory>
+
+    ProxyPreserveHost On
+    ProxyRequests Off
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+    ProxyPass "/api/legacy/notification" "ws://127.0.0.1:8081/api/legacy/notification" retry=1 timeout=70
+    ProxyPassReverse "/api/legacy/notification" "ws://127.0.0.1:8081/api/legacy/notification"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Content-Security-Policy "base-uri 'self'; frame-ancestors 'self'; object-src 'none'"
+    Header always set Strict-Transport-Security "max-age=31536000"
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+    # Static runtime URLs are stable; require revalidation after code updates.
+    <FilesMatch "\.(?:html?|js|mjs|css|wasm)$">
+        Header always set Cache-Control "no-cache"
+    </FilesMatch>
+    ErrorLog ${APACHE_LOG_DIR}/yenda_error.log
+    CustomLog ${APACHE_LOG_DIR}/yenda_access.log combined
+</VirtualHost>
+
+<VirtualHost *:80>
+    ServerName research.example.org
+    Redirect permanent / https://research.example.org/
+</VirtualHost>

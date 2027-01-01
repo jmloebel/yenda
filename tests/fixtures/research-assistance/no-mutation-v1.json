@@ -1,0 +1,23 @@
+{
+  "profile": "yenda-assistance-no-mutation-fixtures-v1",
+  "cases": [
+    {
+      "outcome": "REJECTED",
+      "reasonCode": "user_rejected",
+      "authoritativeBefore": {"layerId": 2075, "polygons": "R;0.1#0.1;0.3#0.1;0.3#0.3;0.1#0.3", "timestamp": 1787900000000},
+      "authoritativeAfter": {"layerId": 2075, "polygons": "R;0.1#0.1;0.3#0.1;0.3#0.3;0.1#0.3", "timestamp": 1787900000000}
+    },
+    {
+      "outcome": "FAILED",
+      "reasonCode": "provider_unavailable",
+      "authoritativeBefore": {"recordId": 5011, "language": "de", "key": "HIBase.annotation", "value": "{#}regular{#}Befund A", "ownerTimestamp": 1787900100000},
+      "authoritativeAfter": {"recordId": 5011, "language": "de", "key": "HIBase.annotation", "value": "{#}regular{#}Befund A", "ownerTimestamp": 1787900100000}
+    },
+    {
+      "outcome": "STALE",
+      "reasonCode": "target_fingerprint_changed",
+      "authoritativeBefore": {"baseId": 2044, "tagIds": [3001, 3008], "timestamp": 1787900200000},
+      "authoritativeAfter": {"baseId": 2044, "tagIds": [3001, 3008], "timestamp": 1787900200000}
+    }
+  ]
+}

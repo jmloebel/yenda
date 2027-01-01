@@ -1,0 +1,22 @@
+[Unit]
+Description=Yenda private change notifications
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/yenda/app
+Environment=APP_ENV=prod APP_DEBUG=0
+ExecStart=/usr/bin/php bin/console app:legacy-notification-server --bind=127.0.0.1 --host=research.example.org --port=8081 --env=prod --no-debug
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/yenda/app/var
+
+[Install]
+WantedBy=multi-user.target

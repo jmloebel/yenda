@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env*
+!.env.docker.example
+.DS_Store
+.idea
+.vscode
+legacy-client
+legacy-webservice
+node_modules
+vendor
+var
+yenda-data
+tests
+docs
+*.log
+docker-compose*.yml

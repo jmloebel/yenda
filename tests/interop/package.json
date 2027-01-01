@@ -1,0 +1,9 @@
+{
+  "name": "yenda-isolated-viewer-interop",
+  "private": true,
+  "type": "module",
+  "description": "Loopback synthetic interoperability tests only; never install in an application release.",
+  "dependencies": {
+    "universalviewer": "4.4.2"
+  }
+}

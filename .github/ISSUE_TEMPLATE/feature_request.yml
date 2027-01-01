@@ -1,0 +1,15 @@
+name: Feature request
+description: Describe the research workflow you would like to improve.
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Research workflow and problem
+      description: What are you trying to achieve, and what is difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement and alternatives
+      description: Do not attach private research material.

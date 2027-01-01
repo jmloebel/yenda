@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Yenda IIIF viewer interoperability harness</title>
+    <link rel="stylesheet" href="/interop/viewer.css">
+</head>
+<body class="landing">
+<main>
+    <p class="eyebrow">Development/test only</p>
+    <h1>Yenda IIIF viewer interoperability harness</h1>
+    <p>This localhost-only harness signs a temporary synthetic Project Admin into a real private VALIDATED Revision, loads its exact immutable Manifest in the shipped Mirador source build or pinned Universal Viewer, deliberately seals it, and checks that the same URI and bytes remain usable.</p>
+    <nav aria-label="Viewer test pages">
+        <a href="/interop/mirador/">Test shipped Mirador 4.2.4</a>
+        <a href="/interop/universal-viewer/">Test Universal Viewer 4.4.2</a>
+    </nav>
+    <p class="notice">No research data or persistent credentials are used. Sealing mutates only the disposable synthetic fixture; closing the harness removes its temporary database, candidate, sealed tree and media CAS.</p>
+    <p class="notice">Universal Viewer has unresolved dependency advisories. Its isolated package is for these synthetic fixtures only, never for research data, remote manifests or production. Run npm run iiif:viewer-audit to review the current advisory report.</p>
+</main>
+</body>
+</html>

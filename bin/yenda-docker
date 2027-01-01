@@ -1,0 +1,486 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+env_file=${YENDA_DOCKER_ENV_FILE:-"$root/.env.docker"}
+project_name=${YENDA_DOCKER_PROJECT_NAME:-}
+
+usage() {
+    cat <<'EOF'
+Usage:
+  bin/yenda-docker doctor
+  bin/yenda-docker start
+  bin/yenda-docker preflight
+  bin/yenda-docker update --key-file PATH --confirm "ACTIVATE YENDA <version>"
+  bin/yenda-docker rollback UPDATE_ID --key-file PATH --confirm "ROLL BACK YENDA UPDATE <id>"
+  bin/yenda-docker recover-update UPDATE_ID
+  bin/yenda-docker upgrade
+  bin/yenda-docker backup --key-file PATH
+  bin/yenda-docker verify BACKUP_ID --key-file PATH
+  bin/yenda-docker restore BACKUP_ID --key-file PATH --confirm "REPLACE YENDA INSTALLATION <id>"
+  bin/yenda-docker recover BACKUP_ID --key-file PATH
+  bin/yenda-docker current-id
+
+The key file stays outside Yenda's data directory and is never printed or
+placed in a command-line environment variable.
+
+doctor checks the local Docker host and registry access without starting containers.
+start checks the host, then builds/starts the local source checkout with --wait.
+For managed updates of an installed system, use the backup/update workflow above.
+EOF
+}
+
+command=${1:-help}
+[ "$#" -eq 0 ] || shift
+case "$command" in
+    help|--help|-h) usage; exit 0 ;;
+    doctor|start)
+        [ "$#" -eq 0 ] || { usage >&2; exit 64; }
+        . "$root/scripts/lib/docker-host.sh"
+        yenda_docker_desktop_helpers
+        # doctor is useful before .env.docker exists; start requires it below.
+        if [ "$command" = doctor ]; then yenda_docker_host_check; exit 0; fi
+        ;;
+esac
+
+[ -f "$env_file" ] || { printf 'Missing Docker environment file: %s\n' "$env_file" >&2; exit 64; }
+[ -z "$project_name" ] || printf '%s\n' "$project_name" | grep -Eq '^[a-z0-9][a-z0-9_-]{0,62}$' || {
+    echo 'YENDA_DOCKER_PROJECT_NAME must be a lowercase Compose project name.' >&2
+    exit 64
+}
+if docker compose version >/dev/null 2>&1; then
+    if [ -n "$project_name" ]; then
+        compose() { docker compose -p "$project_name" --env-file "$env_file" -f "$root/compose.yaml" "$@"; }
+    else
+        compose() { docker compose --env-file "$env_file" -f "$root/compose.yaml" "$@"; }
+    fi
+else
+    echo 'Docker Compose v2 (including the Buildx plugin for local builds) is required.' >&2
+    exit 69
+fi
+
+key_file=''
+confirmation=''
+backup_id=''
+update_id=''
+override_file=''
+
+if [ "$command" = verify ] || [ "$command" = restore ] || [ "$command" = recover ]; then
+    backup_id=${1:-}
+    [ "$#" -eq 0 ] || shift
+fi
+if [ "$command" = rollback ] || [ "$command" = recover-update ]; then
+    update_id=${1:-}
+    [ "$#" -eq 0 ] || shift
+fi
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --key-file)
+            [ "$#" -ge 2 ] || { usage >&2; exit 64; }
+            key_file=$2
+            shift 2
+            ;;
+        --confirm)
+            [ "$#" -ge 2 ] || { usage >&2; exit 64; }
+            confirmation=$2
+            shift 2
+            ;;
+        *) usage >&2; exit 64 ;;
+    esac
+done
+
+case "$command" in
+    backup|verify|restore|recover|update|rollback)
+        [ -n "$key_file" ] && [ -f "$key_file" ] && [ ! -L "$key_file" ] || {
+            echo 'A regular backup key file is required with --key-file.' >&2
+            exit 64
+        }
+        key_file=$(CDPATH= cd -- "$(dirname -- "$key_file")" && pwd)/$(basename -- "$key_file")
+        ;;
+esac
+
+ops() {
+    compose --profile operations run --rm --no-deps \
+        --env "YENDA_BACKUP_APP_IMAGE_ID=$app_image_id" \
+        --env "YENDA_BACKUP_DATABASE_IMAGE_ID=$database_image_id" \
+        --volume "$key_file:/run/yenda-backup-key:ro" yenda-ops "$@"
+}
+
+custody() {
+    compose --profile operations run --rm --no-deps \
+        --env "YENDA_BACKUP_APP_IMAGE_ID=$target_app_image_id" \
+        --env "YENDA_BACKUP_DATABASE_IMAGE_ID=$target_database_image_id" \
+        yenda-ops "$@"
+}
+
+app_update() {
+    compose --profile operations run --rm --no-deps operations \
+        app:docker:update "$@" --no-interaction
+}
+
+running_before=''
+operation_id=''
+restart_needed=0
+app_image_id=''
+database_image_id=''
+source_app_image_id=''
+source_database_image_id=''
+source_version=''
+source_build=''
+target_app_image_id=''
+target_database_image_id=''
+target_version=''
+restart_app_image_id=''
+restart_database_image_id=''
+cleanup() {
+    status=$?
+    if [ "$status" -ne 0 ] && [ -n "$operation_id" ]; then
+        ops recover "$operation_id" >/dev/null 2>&1 || ops abort "$operation_id" >/dev/null 2>&1 || true
+    fi
+    if [ "$restart_needed" -eq 1 ] && [ -n "$running_before" ]; then
+        # Dependencies are restored by Compose; only previously active roles
+        # are explicitly requested after the bounded maintenance window.
+        if [ -n "$restart_app_image_id" ] && [ -n "$restart_database_image_id" ]; then
+            write_image_override "$restart_app_image_id" "$restart_database_image_id"
+            restart_command=compose_override
+        else
+            restart_command=compose
+        fi
+        $restart_command up -d --wait $running_before >/dev/null || {
+            echo 'The operation ended, but one or more previously running services require operator attention.' >&2
+            [ "$status" -ne 0 ] || status=1
+        }
+    fi
+    [ -z "$override_file" ] || rm -f -- "$override_file"
+    exit "$status"
+}
+
+new_backup_id() {
+    suffix=$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')
+    [ "${#suffix}" -eq 12 ] || { echo 'Could not generate a backup identifier.' >&2; exit 69; }
+    printf 'yenda-backup-%s-%s\n' "$(date -u +%Y%m%dT%H%M%SZ)" "$suffix"
+}
+
+new_update_id() {
+    suffix=$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')
+    [ "${#suffix}" -eq 12 ] || { echo 'Could not generate an update identifier.' >&2; exit 69; }
+    printf 'yenda-update-%s-%s\n' "$(date -u +%Y%m%dT%H%M%SZ)" "$suffix"
+}
+
+plain_image_id() {
+    value=$1
+    value=${value#sha256:}
+    printf '%s\n' "$value" | grep -Eq '^[0-9a-f]{64}$' || return 1
+    printf '%s\n' "$value"
+}
+
+image_label() {
+    docker image inspect --format "{{index .Config.Labels \"$2\"}}" "sha256:$1"
+}
+
+running_image_id() {
+    container=$(compose ps -q "$1")
+    [ -n "$container" ] || return 1
+    plain_image_id "$(docker inspect --format '{{.Image}}' "$container")"
+}
+
+service_image_id() {
+    container=$(compose ps --all -q "$1")
+    [ -n "$container" ] || return 1
+    plain_image_id "$(docker inspect --format '{{.Image}}' "$container")"
+}
+
+configured_image_id() {
+    reference=$1
+    plain_image_id "$(docker image inspect --format '{{.Id}}' "$reference")"
+}
+
+resolve_release_context() {
+    source_app_image_id=$(running_image_id web) || {
+        echo 'The current Yenda web service must be running before release operations.' >&2
+        exit 69
+    }
+    source_database_image_id=$(running_image_id database) || {
+        echo 'The current Yenda database service must be running before release operations.' >&2
+        exit 69
+    }
+    for service in setup migrations notifications jobs assistance; do
+        candidate=$(compose ps -q "$service")
+        [ -z "$candidate" ] || [ "$(running_image_id "$service")" = "$source_app_image_id" ] || {
+            echo "Mixed application images detected among running services ($service). Activation is refused." >&2
+            exit 78
+        }
+    done
+    app_reference=$(compose config --images | grep '^yenda-self-hosted:' | sort -u)
+    database_reference=$(compose config --images | grep '^yenda-mariadb:' | sort -u)
+    [ "$(printf '%s\n' "$app_reference" | grep -c .)" -eq 1 ] || { echo 'Could not resolve one configured Yenda application image.' >&2; exit 69; }
+    [ "$(printf '%s\n' "$database_reference" | grep -c .)" -eq 1 ] || { echo 'Could not resolve one configured Yenda database image.' >&2; exit 69; }
+    target_app_image_id=$(configured_image_id "$app_reference") || { echo 'Pull or build the configured Yenda application image first.' >&2; exit 69; }
+    target_database_image_id=$(configured_image_id "$database_reference") || { echo 'Pull or build the configured Yenda database image first.' >&2; exit 69; }
+    source_version=$(image_label "$source_app_image_id" org.opencontainers.image.version)
+    source_build=$(image_label "$source_app_image_id" eu.yenda.build)
+    target_version=$(image_label "$target_app_image_id" org.opencontainers.image.version)
+    printf '%s\n' "$source_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo 'The active image release label is invalid.' >&2; exit 78; }
+    printf '%s\n' "$target_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo 'The candidate image release label is invalid.' >&2; exit 78; }
+    printf '%s\n' "$source_build" | grep -Eq '^[1-9][0-9]*$' || { echo 'The active image build label is invalid.' >&2; exit 78; }
+}
+
+run_preflight() {
+    allowed_update_id=${1:-}
+    custody preflight
+    if [ -n "$allowed_update_id" ]; then allowed_option="--allow-update-id=$allowed_update_id"; else allowed_option=''; fi
+    app_update --phase=preflight $allowed_option \
+        --source-version="$source_version" --source-build="$source_build" \
+        --source-app-image="$source_app_image_id" \
+        --source-database-image="$source_database_image_id" \
+        --target-app-image="$target_app_image_id" \
+        --target-database-image="$target_database_image_id"
+}
+
+assert_candidate_running() {
+    [ "$(running_image_id database)" = "$target_database_image_id" ] || return 1
+    # The migration gate has intentionally exited by this point, so inspect
+    # its completed container as well as the long-running service set.
+    [ "$(service_image_id migrations)" = "$target_app_image_id" ] || return 1
+    for service in web setup notifications jobs assistance; do
+        candidate=$(compose ps -q "$service")
+        [ -z "$candidate" ] || [ "$(running_image_id "$service")" = "$target_app_image_id" ] || return 1
+    done
+}
+
+write_image_override() {
+    app=$1 database=$2
+    plain_image_id "$app" >/dev/null && plain_image_id "$database" >/dev/null || {
+        echo 'Refusing an invalid exact-image rollback identity.' >&2
+        exit 78
+    }
+    [ -z "$override_file" ] || rm -f -- "$override_file"
+    override_file=$(mktemp "${TMPDIR:-/tmp}/yenda-release-override.XXXXXX")
+    chmod 0600 "$override_file"
+    {
+        echo 'services:'
+        for service in bootstrap setup web notifications jobs assistance operations yenda-ops; do
+            printf '  %s:\n    image: "sha256:%s"\n' "$service" "$app"
+        done
+        # Rollback never runs a down-migration. The pre-update safety backup
+        # remains the recovery boundary, and this no-op also permits rollback
+        # to the last pre-gate image which has no `migrations` role yet.
+        printf '  migrations:\n    image: "sha256:%s"\n    entrypoint: ["/bin/true"]\n    command: []\n' "$app"
+        printf '  database:\n    image: "sha256:%s"\n' "$database"
+    } > "$override_file"
+}
+
+compose_override() {
+    if [ -n "$project_name" ]; then
+        docker compose -p "$project_name" --env-file "$env_file" -f "$root/compose.yaml" -f "$override_file" "$@"
+    else
+        docker compose --env-file "$env_file" -f "$root/compose.yaml" -f "$override_file" "$@"
+    fi
+}
+
+begin_maintenance() {
+    running_before=$(compose ps --services --filter status=running)
+    printf '%s\n' "$running_before" | grep -qx database || {
+        echo 'The Yenda database must be running and healthy before backup or restore.' >&2
+        exit 69
+    }
+    app_image_id=$(running_image_id web) || {
+        echo 'The Yenda web service must be running before coordinated backup custody can begin.' >&2
+        exit 69
+    }
+    database_image_id=$(running_image_id database) || {
+        echo 'The Yenda database service must be running before coordinated backup custody can begin.' >&2
+        exit 69
+    }
+    printf '%s %s\n' "$app_image_id" "$database_image_id" | grep -Eq '^[0-9a-f]{64} [0-9a-f]{64}$' || {
+        echo 'Could not resolve the exact application and database image IDs for backup custody.' >&2
+        exit 69
+    }
+    restart_needed=1
+    compose stop -t 60 setup migrations web notifications jobs assistance >/dev/null
+}
+
+capture_backup() {
+    purpose=$1
+    keep_stopped=$2
+    operation_id=$(new_backup_id)
+    begin_maintenance
+    ops backup-dump "$operation_id" "$purpose"
+    compose stop -t 90 database >/dev/null
+    ops backup-finalize "$operation_id"
+    completed_backup_id=$operation_id
+    operation_id=''
+    if [ "$keep_stopped" -eq 0 ]; then
+        compose up -d --wait $running_before >/dev/null
+        restart_needed=0
+    fi
+}
+
+case "$command" in
+    start)
+        yenda_docker_host_check
+        compose up -d --build --wait
+        ;;
+    preflight)
+        resolve_release_context
+        run_preflight
+        if [ "$source_app_image_id" = "$target_app_image_id" ] && [ "$source_database_image_id" = "$target_database_image_id" ]; then
+            echo "Yenda $target_version is already active; no backup or state change was performed."
+            trap - EXIT HUP INT TERM
+            exit 0
+        fi
+        ;;
+    update)
+        trap cleanup EXIT HUP INT TERM
+        resolve_release_context
+        [ "$confirmation" = "ACTIVATE YENDA $target_version" ] || {
+            echo "Update requires --confirm \"ACTIVATE YENDA $target_version\"." >&2
+            exit 64
+        }
+        run_preflight
+        original_app_image_id=$source_app_image_id
+        original_database_image_id=$source_database_image_id
+        original_version=$source_version
+        original_build=$source_build
+        restart_app_image_id=$original_app_image_id
+        restart_database_image_id=$original_database_image_id
+        capture_backup pre-update-safety 1
+        safety_id=$completed_backup_id
+        update_id=$(new_update_id)
+        app_update --phase=prepare --update-id="$update_id" --backup-id="$safety_id" \
+            --source-app-image="$original_app_image_id" --source-database-image="$original_database_image_id" \
+            --target-app-image="$target_app_image_id" --target-database-image="$target_database_image_id"
+        if ! compose up -d --wait $running_before; then
+            write_image_override "$original_app_image_id" "$original_database_image_id"
+            compose_override up -d --wait $running_before || {
+                echo "Candidate and automatic old-image recovery both failed. Run: bin/yenda-docker recover-update $update_id" >&2
+                exit 1
+            }
+            app_update --phase=abort --update-id="$update_id" --reason=CANDIDATE_HEALTH_FAILED || true
+            restart_needed=0
+            echo 'Candidate health failed; the exact previous images are active. Inspect the migrations log before retrying; the printed safety backup is the recovery boundary if schema reconciliation started.' >&2
+            exit 1
+        fi
+        if ! assert_candidate_running; then
+            write_image_override "$original_app_image_id" "$original_database_image_id"
+            compose_override up -d --wait $running_before || {
+                echo "Mixed candidate activation and automatic old-image recovery both failed. Run: bin/yenda-docker recover-update $update_id" >&2
+                exit 1
+            }
+            app_update --phase=abort --update-id="$update_id" --reason=MIXED_IMAGE_ACTIVATION || true
+            restart_needed=0
+            echo 'Candidate activation produced mixed image versions; the exact previous images are active.' >&2
+            exit 1
+        fi
+        source_version=$original_version
+        source_build=$original_build
+        source_app_image_id=$original_app_image_id
+        if ! run_preflight "$update_id"; then
+            write_image_override "$original_app_image_id" "$original_database_image_id"
+            compose_override up -d --wait $running_before || {
+                echo "Postflight and automatic old-image recovery both failed. Run: bin/yenda-docker recover-update $update_id" >&2
+                exit 1
+            }
+            app_update --phase=abort --update-id="$update_id" --reason=POSTFLIGHT_FAILED || true
+            restart_needed=0
+            echo 'Candidate postflight failed; the exact previous images are active. Inspect the schema gate and use the safety backup if its exact additive state did not verify.' >&2
+            exit 1
+        fi
+        app_update --phase=commit --update-id="$update_id"
+        restart_needed=0
+        trap - EXIT HUP INT TERM
+        [ -z "$override_file" ] || rm -f -- "$override_file"
+        printf 'Yenda %s activated safely. Update ID: %s; safety backup: %s\n' "$target_version" "$update_id" "$safety_id"
+        ;;
+    rollback)
+        trap cleanup EXIT HUP INT TERM
+        resolve_release_context
+        [ "$confirmation" = "ROLL BACK YENDA UPDATE $update_id" ] || {
+            echo "Rollback requires --confirm \"ROLL BACK YENDA UPDATE $update_id\"." >&2
+            exit 64
+        }
+        plan=$(app_update --phase=rollback-plan --update-id="$update_id" --format=ids)
+        set -- $plan
+        [ "$#" -eq 2 ] || { echo 'Could not resolve the exact rollback image plan.' >&2; exit 78; }
+        rollback_app_image_id=$(plain_image_id "$1") || { echo 'Recorded rollback application image is invalid.' >&2; exit 78; }
+        rollback_database_image_id=$(plain_image_id "$2") || { echo 'Recorded rollback database image is invalid.' >&2; exit 78; }
+        docker image inspect "sha256:$rollback_app_image_id" "sha256:$rollback_database_image_id" >/dev/null || {
+            echo 'A recorded rollback image is no longer available locally. Restore the image by digest before retrying.' >&2
+            exit 69
+        }
+        current_app_image_id=$source_app_image_id
+        current_database_image_id=$source_database_image_id
+        restart_app_image_id=$current_app_image_id
+        restart_database_image_id=$current_database_image_id
+        capture_backup pre-rollback-safety 1
+        safety_id=$completed_backup_id
+        app_update --phase=rollback-prepare --update-id="$update_id" --backup-id="$safety_id"
+        write_image_override "$rollback_app_image_id" "$rollback_database_image_id"
+        if ! compose_override up -d --wait $running_before; then
+            compose up -d --wait $running_before || {
+                echo "Rollback target and current-image recovery both failed. Run: bin/yenda-docker recover-update $update_id" >&2
+                exit 1
+            }
+            app_update --phase=rollback-abort --update-id="$update_id" --reason=ROLLBACK_HEALTH_FAILED || true
+            restart_needed=0
+            echo 'Rollback target health failed; the current release remains active.' >&2
+            exit 1
+        fi
+        app_update --phase=rollback-commit --update-id="$update_id"
+        restart_needed=0
+        if ! docker image tag "sha256:$rollback_app_image_id" "$app_reference" \
+            || ! docker image tag "sha256:$rollback_database_image_id" "$database_reference"; then
+            echo 'Rollback state and running services are safe, but the configured local image tags could not be re-pinned. Do not recreate containers until the tags point to the recorded source image IDs.' >&2
+            exit 1
+        fi
+        trap - EXIT HUP INT TERM
+        rm -f -- "$override_file"
+        override_file=''
+        printf 'Update %s rolled back to its exact recorded images and local configured tags. Safety backup: %s\n' "$update_id" "$safety_id"
+        ;;
+    recover-update)
+        resolve_release_context
+        app_update --phase=recover --update-id="$update_id"
+        ;;
+    upgrade)
+        resolve_release_context
+        app_update --phase=upgrade-plan
+        ;;
+    backup)
+        trap cleanup EXIT HUP INT TERM
+        capture_backup manual 0
+        trap - EXIT HUP INT TERM
+        printf 'Backup ready under the persistent backups directory: %s\n' "$completed_backup_id"
+        ;;
+    verify)
+        ops verify "$backup_id"
+        ;;
+    current-id)
+        compose --profile operations run --rm --no-deps yenda-ops current-id
+        ;;
+    restore)
+        [ -n "$confirmation" ] || { echo 'Restore requires the exact --confirm text shown by current-id.' >&2; exit 64; }
+        trap cleanup EXIT HUP INT TERM
+        ops verify "$backup_id"
+        capture_backup pre-restore-safety 1
+        safety_id=$completed_backup_id
+        operation_id=$backup_id
+        ops restore-offline "$backup_id" "$safety_id" "$confirmation"
+        operation_id=''
+        compose up -d --wait $running_before >/dev/null
+        restart_needed=0
+        trap - EXIT HUP INT TERM
+        printf 'Restore completed and services are healthy. Safety backup: %s\n' "$safety_id"
+        ;;
+    recover)
+        ops recover "$backup_id"
+        printf 'Interrupted operation recovered. Start Yenda again with docker compose --env-file .env.docker up -d --wait.\n'
+        ;;
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        usage >&2
+        exit 64
+        ;;
+esac

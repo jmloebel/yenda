@@ -1,0 +1,153 @@
+# This file is the entry point to configure your own services.
+# Files in the packages/ subdirectory configure your dependencies.
+
+# Put parameters here that don't need to change on each machine where the app is deployed
+# https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
+parameters:
+    # Safe defaults keep authentication legacy-compatible until the additive
+    # adaptive-password rollout is explicitly enabled by an operator.
+    env(YENDA_PASSWORD_HASH_MIGRATION): 'off'
+    env(YENDA_PASSWORD_ROLLBACK_KEY): ''
+    env(YENDA_ACCOUNT_RECOVERY_ENABLED): '0'
+    env(YENDA_ACCOUNT_RECOVERY_PUBLIC_URL): ''
+    env(YENDA_ACCOUNT_RECOVERY_FROM_EMAIL): ''
+    env(YENDA_BROWSER_MFA_ENABLED): '0'
+    env(YENDA_BROWSER_MFA_ENCRYPTION_KEY): ''
+    env(YENDA_PASSKEYS_ENABLED): '0'
+    env(YENDA_PASSKEY_ENCRYPTION_KEY): ''
+    env(YENDA_PASSKEY_RP_ID): ''
+    env(YENDA_PASSKEY_RP_NAME): 'Yenda'
+    env(YENDA_PASSKEY_ALLOWED_ORIGINS): ''
+    env(YENDA_RESEARCH_SEARCH_DIR): ''
+    env(YENDA_RESEARCH_ASSISTANCE_ENABLED): '0'
+    env(YENDA_OCR_COMMAND): '/usr/bin/tesseract'
+    env(YENDA_OCR_TESSDATA_DIR): '/usr/share/tesseract-ocr/5/tessdata'
+    env(YENDA_CANONICAL_ORIGIN): ''
+    # One private capability gate covers the complete Publication workflow.
+    # Public immutable IIIF additionally requires a deliberate PUBLISHED
+    # Revision and the independent public gate below.
+    env(YENDA_PUBLICATION_ENABLED): '0'
+    env(YENDA_PUBLIC_IIIF_ENABLED): '0'
+    env(YENDA_PUBLICATION_ORIGIN): ''
+    env(YENDA_PUBLICATION_STORAGE_DIR): ''
+    # One GiB is the conservative v1 minimum; operators may raise it.
+    env(YENDA_PUBLICATION_MIN_FREE_BYTES): '1073741824'
+    # Native deployments retain their established detached CLI workers. The
+    # Docker stack deliberately overrides this with "queue" so a dedicated,
+    # restartable process owns background work instead of an Apache child.
+    env(YENDA_BACKGROUND_WORKER_MODE): 'detached'
+    # Optional absolute CLI executable; empty resolves and validates the local PHP CLI.
+    env(YENDA_PHP_CLI_BINARY): ''
+    env(YENDA_DOCKER_MODE): '0'
+    # These capabilities are populated by the Docker bootstrap volume. Empty
+    # native-deployment defaults ensure /api/setup fails closed with 404 rather
+    # than depending on Docker-only environment variables being present.
+    env(YENDA_HTTP_BIND): '127.0.0.1'
+    env(YENDA_TRUSTED_PROXIES): '127.0.0.1'
+    env(YENDA_SETUP_SIGNING_KEY_FILE): ''
+    env(YENDA_SETUP_PROOF_FILE): ''
+    env(YENDA_SETUP_WEB_SECRET_DIR): ''
+    env(YENDA_SETUP_WORKER_SECRET_DIR): ''
+    env(YENDA_SETUP_DATABASE_SECRET_DIR): ''
+    env(YENDA_SETUP_RECOVERY_MODE): '0'
+    env(YENDA_BACKUP_DIR): ''
+
+services:
+    # default configuration for services in *this* file
+    _defaults:
+        autowire: true      # Automatically injects dependencies in your services.
+        autoconfigure: true # Automatically registers your services as commands, event subscribers, etc.
+
+    # makes classes in src/ available to be used as services
+    # this creates a service per class whose id is the fully-qualified class name
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/DependencyInjection/'
+            - '../src/Entity/'
+            - '../src/Kernel.php'
+
+    App\Controller\:
+        resource: '../src/Controller/'
+
+    App\Controller\YendaLegacyClientController:
+        arguments:
+            $environment: '%kernel.environment%'
+            $debugAutoLoginUsername: '%env(string:YENDA_DEBUG_AUTOLOGIN_USERNAME)%'
+            $debugAutoLoginPassword: '%env(string:YENDA_DEBUG_AUTOLOGIN_PASSWORD)%'
+            $publicationEnabled: '%env(bool:YENDA_PUBLICATION_ENABLED)%'
+            $researchAssistanceEnabled: '%env(bool:YENDA_RESEARCH_ASSISTANCE_ENABLED)%'
+        tags: ['controller.service_arguments']
+
+    App\Controller\LegacyController:
+        arguments:
+            $legacyProjectUpgradeOrLanguage: '@App\Service\LegacyProjectUpgrade'
+        tags: ['controller.service_arguments']
+
+    App\Service\LegacyResearchSearchIndex:
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+            $configuredDirectory: '%env(string:YENDA_RESEARCH_SEARCH_DIR)%'
+
+    App\Service\ResearchAssistanceOcrEngine:
+        arguments:
+            $command: '%env(string:YENDA_OCR_COMMAND)%'
+            $tessdataDirectory: '%env(string:YENDA_OCR_TESSDATA_DIR)%'
+
+    app.authentication_rate_limit_cache:
+        class: Symfony\Component\Cache\Adapter\FilesystemAdapter
+        arguments:
+            $namespace: 'yenda_authentication'
+            $defaultLifetime: 0
+            $directory: '%kernel.project_dir%/var/security-rate-limits'
+
+    # add more service definitions when explicit configuration is needed
+    # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+        App\Service\PublicationDependencyAnalyzer:
+            public: true
+        App\Service\PublicationDraftAuthorization:
+            public: true
+        App\Service\PublicationDraftRegistry:
+            public: true
+        App\Service\PublicationDraftRegistryReadiness:
+            public: true
+        App\Service\PublicationDraftSourceReadModel:
+            public: true
+        App\Service\PublicationDraftStore:
+            public: true
+        App\Service\PublicationDraftValidator:
+            public: true
+        App\Service\PublicationRightsReviewService:
+            public: true
+        App\Service\PublicationEditorReadModel:
+            public: true
+        App\Service\PublicationRevisionBuildService:
+            public: true
+        App\Service\PublicationRevisionRegistryReadiness:
+            public: true
+        App\Service\PublicationRevisionSourceSnapshotReader:
+            public: true
+        App\Service\PublicationArtifactRegistryReadiness:
+            public: true
+        App\Service\PublicationRevisionMaterializer:
+            public: true
+        App\Service\PublicationRevisionProjector:
+            public: true
+        App\Service\PublicationRevisionStorage:
+            public: true
+        App\Service\PublicationRevisionAccessService:
+            public: true
+        App\Service\PublicationRevisionSealService:
+            public: true
+        App\Service\ResearchAssistanceRegistrySchema:
+            public: true
+        App\Service\ResearchAssistanceRegistryReadiness:
+            public: true
+        App\Service\ResearchAssistanceRegistry:
+            public: true

@@ -1,0 +1,63 @@
+{
+  "profile": "yenda-demo-petal-package-v1",
+  "version": 1,
+  "packageVersion": "1.0.0",
+  "id": "yenda-demo-reading-places-v1",
+  "title": {
+    "de": "Yenda-Demoprojekt: Orte lesen",
+    "en": "Yenda Demo Project: Reading Places"
+  },
+  "generatedAt": "2026-08-26T00:00:00Z",
+  "generatedAtUnixMs": 1787702400000,
+  "attribution": "Yenda Project contributors",
+  "license": {
+    "label": "CC0 1.0 Universal",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "projectXml": {
+    "path": "project.xml",
+    "fileName": "project.xml",
+    "sha256": "4f043112d2e272be6d836a858f6b04f1f49219b979a9d744eda21aa29f47293b",
+    "bytes": 7115
+  },
+  "media": [
+    {
+      "path": "img/21000000-0000-4000-8000-000000000021.png",
+      "encodedPath": "img/21000000-0000-4000-8000-000000000021.png.base64",
+      "fileName": "21000000-0000-4000-8000-000000000021.png",
+      "mimeType": "image/png",
+      "bytes": 4501,
+      "sha256": "3ad0ff6738196b0b55c4918c90ee3cb8883dae8328ba1bfd830e4d09503f590e"
+    }
+  ],
+  "expectedGraph": {
+    "profile": "yenda-demo-expected-graph-v1",
+    "fixture": "expected-graph.json",
+    "fixtureSha256": "46fd542ce29f74c83843837dfb623b88546ebf1d33a13a717fb12a727738f3bd",
+    "counts": {
+      "languages": 2,
+      "templates": 1,
+      "groups": 1,
+      "tags": 1,
+      "members": 3,
+      "texts": 1,
+      "objects": 1,
+      "views": 1,
+      "layers": 2
+    },
+    "identities": {
+      "groups": ["71000000-0000-4000-8000-000000000001"],
+      "tags": ["72000000-0000-4000-8000-000000000002"],
+      "texts": ["10000000-0000-4000-8000-000000000010"],
+      "objects": ["20000000-0000-4000-8000-000000000020"],
+      "views": ["21000000-0000-4000-8000-000000000021"],
+      "layers": ["31000000-0000-4000-8000-000000000031", "32000000-0000-4000-8000-000000000032"]
+    }
+  },
+  "expectedUiJourney": {
+    "profile": "yenda-demo-expected-ui-journey-v1",
+    "fixture": "expected-ui-journey.json",
+    "fixtureSha256": "69e3db67f13ace896e2c6ff15bb9b5346a70b18e32bb7dd37e4a567f2079fd46"
+  },
+  "removal": "All imported entities remain ordinary Yenda Project data and can be removed with the normal project tools."
+}

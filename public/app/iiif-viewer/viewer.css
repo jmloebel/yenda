@@ -1,0 +1,54 @@
+:root {
+	color-scheme: dark;
+	font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	background: #17263a;
+	color: #f5f7fa;
+}
+
+html,
+body,
+#viewer-shell,
+#mirador {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+
+#viewer-status {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: .8rem;
+	width: 100%;
+	height: 100%;
+	padding: 2rem;
+	text-align: center;
+}
+
+#viewer-status.viewer-error {
+	color: #ffe4e4;
+	background: #4b2028;
+}
+
+.viewer-spinner {
+	width: 1.2rem;
+	height: 1.2rem;
+	border: .18rem solid rgba(255, 255, 255, .32);
+	border-top-color: #fff;
+	border-radius: 50%;
+	animation: viewer-spin .8s linear infinite;
+}
+
+.viewer-error .viewer-spinner {
+	display: none;
+}
+
+@keyframes viewer-spin {
+	to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.viewer-spinner { animation: none; }
+}

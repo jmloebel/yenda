@@ -1,0 +1,45 @@
+[
+	{
+		"name": "regular text",
+		"model": "{#}regular{#}Ein einfacher Text",
+		"chunks": [
+			{"mode": "regular", "text": "Ein einfacher Text", "ref": ""}
+		]
+	},
+	{
+		"name": "all legacy presentation modes",
+		"model": "{#}bold{#}fett{#}italic{#}kursiv{#}underline{#}unterstrichen{#}subscript{#}tief{#}superscript{#}hoch{#}literal{#}<xml>&literal</xml>",
+		"chunks": [
+			{"mode": "bold", "text": "fett", "ref": ""},
+			{"mode": "italic", "text": "kursiv", "ref": ""},
+			{"mode": "underline", "text": "unterstrichen", "ref": ""},
+			{"mode": "subscript", "text": "tief", "ref": ""},
+			{"mode": "superscript", "text": "hoch", "ref": ""},
+			{"mode": "literal", "text": "<xml>&literal</xml>", "ref": ""}
+		]
+	},
+	{
+		"name": "internal UUID link",
+		"model": "{#}regular{#}Siehe {#}link:123e4567-e89b-12d3-a456-426614174000{#}dieses Objekt{#}regular{#}.",
+		"chunks": [
+			{"mode": "regular", "text": "Siehe ", "ref": ""},
+			{"mode": "link", "text": "dieses Objekt", "ref": "123e4567-e89b-12d3-a456-426614174000"},
+			{"mode": "regular", "text": ".", "ref": ""}
+		]
+	},
+	{
+		"name": "escaped delimiter",
+		"model": "{#}regular{#}Vor {\\#} nach",
+		"chunks": [
+			{"mode": "regular", "text": "Vor {#} nach", "ref": ""}
+		]
+	},
+	{
+		"name": "newlines and unicode",
+		"model": "{#}bold{#}Erste Zeile\nZweite Zeile{#}regular{#}\nGrüße aus Berlin",
+		"chunks": [
+			{"mode": "bold", "text": "Erste Zeile\nZweite Zeile", "ref": ""},
+			{"mode": "regular", "text": "\nGrüße aus Berlin", "ref": ""}
+		]
+	}
+]

@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+data=${1:-/data}
+state="$data/application-state/installation/state.json"
+proof="$data/secrets/setup-web/remote-proof"
+
+[ -f "$state" ] && [ ! -L "$state" ] || { echo 'Yenda installation state is unavailable.' >&2; exit 78; }
+name=$(php -r '$state=json_decode((string)file_get_contents($argv[1]), true); echo is_array($state)?($state["state"]??""):"";' "$state")
+case "$name" in
+    UNPROVISIONED|CLAIMABLE) ;;
+    PROVISIONING) echo 'Yenda setup has already started.' >&2; exit 75 ;;
+    READY) echo 'Yenda is already claimed; no setup proof exists.' >&2; exit 77 ;;
+    *) echo 'Yenda setup proof is unavailable in the current installation state.' >&2; exit 78 ;;
+esac
+[ -f "$proof" ] && [ ! -L "$proof" ] && [ -r "$proof" ] || { echo 'Yenda setup proof is unavailable.' >&2; exit 78; }
+value=$(tr -d '\r\n' < "$proof")
+case "$value" in *[!0-9a-f]*|'') echo 'Yenda setup proof is invalid.' >&2; exit 78 ;; esac
+[ "${#value}" -eq 64 ] || { echo 'Yenda setup proof is invalid.' >&2; exit 78; }
+
+printf '%s\n' "$value"

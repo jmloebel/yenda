@@ -1,0 +1,45 @@
+# Supported F5-T6 host proxy: Apache 2.4 terminates TLS and reaches only the
+# loopback-published Yenda web port. Replace yenda.example.org in all places.
+ServerTokens Prod
+ServerSignature Off
+
+<VirtualHost *:80>
+    ServerName yenda.example.org
+    Redirect permanent / https://yenda.example.org/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName yenda.example.org
+
+    SSLEngine on
+    SSLCertificateFile /etc/letsencrypt/live/yenda.example.org/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/yenda.example.org/privkey.pem
+
+    ProxyRequests Off
+    ProxyPreserveHost On
+    ProxyTimeout 600
+    LimitRequestBody 545259520
+
+    RequestHeader set X-Forwarded-Proto "https"
+    RequestHeader set X-Forwarded-Port "443"
+
+    # The WebSocket route must precede the general HTTP proxy.
+    ProxyPass        "/api/legacy/notification" "ws://127.0.0.1:8080/api/legacy/notification" retry=0 timeout=600
+    ProxyPassReverse "/api/legacy/notification" "ws://127.0.0.1:8080/api/legacy/notification"
+    ProxyPass        "/" "http://127.0.0.1:8080/" connectiontimeout=5 timeout=600 retry=0
+    ProxyPassReverse "/" "http://127.0.0.1:8080/"
+
+    # Container state is useful to the local operator, not a public API.
+    <LocationMatch "^/health/(?:live|ready)$">
+        Require local
+    </LocationMatch>
+
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-Permitted-Cross-Domain-Policies "none"
+
+    ErrorLog ${APACHE_LOG_DIR}/yenda-error.log
+    CustomLog ${APACHE_LOG_DIR}/yenda-access.log combined
+</VirtualHost>

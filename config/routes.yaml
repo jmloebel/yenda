@@ -1,0 +1,9 @@
+controllers:
+    resource: routing.controllers
+app_sysop_redirect:
+    path: /sysop
+    controller: App\Controller\YendaLegacyClientController::redirectSysop
+    methods: [GET]
+app_lucky_number:
+    path: /
+    controller: App\Controller\YendaLegacyClientController::init

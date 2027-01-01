@@ -1,0 +1,916 @@
+:root {
+    color-scheme: light;
+    --yenda-blue: #426dad;
+    --yenda-blue-dark: #274b7d;
+    --yenda-blue-soft: #edf3fb;
+    --yenda-ink: #17202c;
+    --yenda-muted: #5f6b79;
+    --yenda-border: #d7dee8;
+    --yenda-surface: #ffffff;
+    --yenda-canvas: #eef2f6;
+    --yenda-danger: #b4232f;
+    --yenda-shadow: 0 14px 40px rgba(25, 42, 66, 0.14);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    min-height: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--yenda-canvas);
+    color: var(--yenda-ink);
+    font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+button,
+input,
+select {
+    font: inherit;
+}
+
+:focus-visible {
+    outline: 3px solid rgba(20, 107, 210, 0.45);
+    outline-offset: 2px;
+}
+
+.btn {
+    border-radius: 0.42rem;
+    font-weight: 600;
+}
+
+.btn-primary {
+    background: var(--yenda-blue);
+    border-color: var(--yenda-blue);
+}
+
+.btn-primary:hover,
+.btn-primary:focus-visible {
+    background: var(--yenda-blue-dark);
+    border-color: var(--yenda-blue-dark);
+}
+
+.btn-danger {
+    background: var(--yenda-danger);
+    border-color: var(--yenda-danger);
+}
+
+.form-control,
+.form-select {
+    border-color: #bdc7d4;
+    border-radius: 0.42rem;
+    min-height: 2.6rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--yenda-blue);
+    box-shadow: 0 0 0 0.2rem rgba(66, 109, 173, 0.18);
+}
+
+.form-label {
+    color: #273444;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.form-label span {
+    color: var(--yenda-muted);
+    font-weight: 400;
+}
+
+.sysop-splash,
+.sysop-login-page {
+    align-items: center;
+    background:
+        radial-gradient(circle at 18% 14%, rgba(255, 255, 255, 0.2), transparent 32rem),
+        linear-gradient(145deg, #315889 0%, #426dad 52%, #274b7d 100%);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 1.5rem;
+}
+
+.sysop-splash {
+    color: #fff;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.sysop-login-card {
+    background: var(--yenda-surface);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 0.75rem;
+    box-shadow: 0 24px 70px rgba(12, 27, 47, 0.3);
+    max-width: 30rem;
+    overflow: hidden;
+    padding: 2.3rem 2.4rem 1.25rem;
+    position: relative;
+    width: 100%;
+}
+
+.sysop-login-mark,
+.sysop-brand-mark {
+    align-items: center;
+    background: linear-gradient(145deg, #55a4d6, #426dad);
+    color: #fff;
+    display: flex;
+    justify-content: center;
+}
+
+.sysop-login-mark {
+    border-radius: 0.7rem;
+    box-shadow: 0 8px 18px rgba(66, 109, 173, 0.28);
+    font-size: 1.55rem;
+    height: 3.4rem;
+    margin-bottom: 1.35rem;
+    width: 3.4rem;
+}
+
+.sysop-login-heading h1,
+.sysop-welcome h1 {
+    font-size: clamp(1.55rem, 3vw, 2.05rem);
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    margin: 0;
+}
+
+.sysop-login-heading > p:last-child,
+.sysop-welcome > p,
+.sysop-card-header p,
+.sysop-dialog-header p {
+    color: var(--yenda-muted);
+    margin: 0.35rem 0 0;
+}
+
+.sysop-eyebrow {
+    color: var(--yenda-blue);
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    margin: 0 0 0.25rem;
+    text-transform: uppercase;
+}
+
+.sysop-login-form {
+    margin-top: 1.75rem;
+}
+
+.sysop-login-error {
+    margin: 1.25rem 0 -0.5rem;
+}
+
+.sysop-login-footer {
+    border-top: 1px solid var(--yenda-border);
+    color: var(--yenda-muted);
+    display: flex;
+    font-size: 0.75rem;
+    justify-content: space-between;
+    margin-top: 1.8rem;
+    padding-top: 1rem;
+}
+
+.sysop-app {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.sysop-header {
+    align-items: center;
+    background: linear-gradient(110deg, #172436, #243c5c);
+    box-shadow: 0 2px 12px rgba(15, 29, 47, 0.22);
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    min-height: 4.6rem;
+    padding: 0.7rem clamp(1rem, 3vw, 2.5rem);
+    position: relative;
+    z-index: 10;
+}
+
+.sysop-brand {
+    align-items: center;
+    display: flex;
+    gap: 0.8rem;
+}
+
+.sysop-brand-mark {
+    border-radius: 0.5rem;
+    font-size: 1.2rem;
+    height: 2.7rem;
+    width: 2.7rem;
+}
+
+.sysop-brand span,
+.sysop-brand strong {
+    display: block;
+}
+
+.sysop-brand span {
+    color: #bcd1e8;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.sysop-brand strong {
+    font-size: 1.08rem;
+}
+
+.sysop-header-actions,
+.sysop-row-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.sysop-page {
+    flex: 1;
+    margin: 0 auto;
+    max-width: 92rem;
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+    width: 100%;
+}
+
+.sysop-welcome {
+    align-items: end;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+}
+
+.sysop-welcome > p {
+    max-width: 33rem;
+    text-align: right;
+}
+
+.sysop-alert-region {
+    min-height: 0;
+}
+
+.sysop-alert {
+    align-items: center;
+    box-shadow: 0 4px 18px rgba(25, 42, 66, 0.1);
+    display: flex;
+    margin-bottom: 1rem;
+}
+
+.sysop-alert .btn-close {
+    margin-left: auto;
+}
+
+.sysop-tabs {
+    align-items: end;
+    border-bottom: 1px solid #c9d3df;
+    display: flex;
+    gap: 0.35rem;
+    margin-bottom: 1.25rem;
+}
+
+.sysop-tab {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: #4a5868;
+    display: inline-flex;
+    font-weight: 700;
+    gap: 0.55rem;
+    margin-bottom: -1px;
+    padding: 0.85rem 1rem;
+}
+
+.sysop-tab:hover {
+    color: var(--yenda-blue);
+}
+
+.sysop-tab.active {
+    border-bottom-color: var(--yenda-blue);
+    color: var(--yenda-blue-dark);
+}
+
+.sysop-tab .badge {
+    background: #dce5ef;
+    color: #304154;
+}
+
+.sysop-tab.active .badge {
+    background: var(--yenda-blue);
+    color: #fff;
+}
+
+.sysop-card {
+    background: var(--yenda-surface);
+    border: 1px solid var(--yenda-border);
+    border-radius: 0.65rem;
+    box-shadow: 0 6px 24px rgba(28, 45, 69, 0.08);
+    overflow: hidden;
+}
+
+.sysop-card-header {
+    align-items: center;
+    border-bottom: 1px solid var(--yenda-border);
+    display: flex;
+    justify-content: space-between;
+    padding: 1.25rem 1.4rem;
+}
+
+.sysop-card-header h2,
+.sysop-dialog-header h2 {
+    font-size: 1.15rem;
+    font-weight: 750;
+    margin: 0;
+}
+
+.sysop-card-header p,
+.sysop-dialog-header p {
+    font-size: 0.86rem;
+}
+
+.sysop-list-toolbar {
+    background: #f7f9fb;
+    border-bottom: 1px solid var(--yenda-border);
+    padding: 0.85rem 1.4rem;
+}
+
+.sysop-list-toolbar .form-control {
+    max-width: 34rem;
+}
+
+.sysop-table-wrap {
+    overflow-x: auto;
+}
+
+.sysop-table {
+    margin: 0;
+    min-width: 44rem;
+}
+
+.sysop-table th {
+    background: #f3f6f9;
+    border-bottom-color: #c7d0dc;
+    color: #405064;
+    font-size: 0.73rem;
+    letter-spacing: 0.06em;
+    padding: 0.8rem 1.1rem;
+    text-transform: uppercase;
+}
+
+.sysop-table td {
+    border-bottom-color: #e5eaf0;
+    padding: 0.9rem 1.1rem;
+    vertical-align: middle;
+}
+
+.sysop-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.sysop-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.sysop-table code,
+.sysop-id {
+    background: #edf1f5;
+    border-radius: 0.25rem;
+    color: #31465e;
+    font-size: 0.82rem;
+    padding: 0.18rem 0.38rem;
+}
+
+.sysop-row-actions {
+    justify-content: flex-end;
+}
+
+.sysop-recovery-status {
+    min-width: 13rem;
+}
+
+.sysop-recovery-status small {
+    color: var(--yenda-muted);
+    display: block;
+    font-size: 0.73rem;
+    line-height: 1.35;
+    margin-top: 0.28rem;
+    max-width: 18rem;
+}
+
+.sysop-confirmation-details {
+    background: #f4f7fa;
+    border: 1px solid var(--yenda-border);
+    border-radius: 0.5rem;
+    margin: 1rem 0 0;
+    padding: 0.35rem 1rem;
+}
+
+.sysop-confirmation-details > div {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    padding: 0.65rem 0;
+}
+
+.sysop-confirmation-details > div + div {
+    border-top: 1px solid var(--yenda-border);
+}
+
+.sysop-confirmation-details dt {
+    color: var(--yenda-muted);
+    font-size: 0.76rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.sysop-confirmation-details dd {
+    font-weight: 650;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.sysop-operations-card {
+    overflow: visible;
+}
+
+.sysop-operations-header .sysop-eyebrow {
+    margin-bottom: 0.2rem;
+}
+
+.sysop-operations-summary {
+    align-items: center;
+    background: #f4f7fa;
+    border-bottom: 1px solid var(--yenda-border);
+    color: var(--yenda-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    justify-content: space-between;
+    padding: 0.85rem 1.4rem;
+}
+
+.sysop-status-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 1.25rem 1.4rem;
+}
+
+.sysop-status-check {
+    background: #fff;
+    border: 1px solid var(--yenda-border);
+    border-left: 4px solid #7b8795;
+    border-radius: 0.5rem;
+    min-width: 0;
+    padding: 1rem;
+}
+
+.sysop-status-check.state-healthy { border-left-color: #2f7d4e; }
+.sysop-status-check.state-degraded { border-left-color: #b7791f; }
+.sysop-status-check.state-unavailable { border-left-color: var(--yenda-danger); }
+.sysop-status-check.state-unknown { border-left-color: #7b8795; }
+
+.sysop-status-check-header {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+}
+
+.sysop-status-check-header h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.sysop-status-check-header .sysop-status-badge {
+    max-width: 100%;
+    text-align: right;
+    white-space: normal;
+}
+
+.sysop-status-check h3,
+.sysop-status-section h3 {
+    font-size: 0.98rem;
+    font-weight: 750;
+    margin: 0;
+}
+
+.sysop-status-detail {
+    color: #3d4b5b;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    margin: 0.8rem 0;
+    overflow-wrap: anywhere;
+}
+
+.sysop-status-observed {
+    color: var(--yenda-muted);
+    font-size: 0.73rem;
+    margin: 0;
+}
+
+.sysop-status-badge {
+    align-items: center;
+    border-radius: 999px;
+    display: inline-flex;
+    flex: 0 0 auto;
+    font-size: 0.72rem;
+    font-weight: 750;
+    padding: 0.3rem 0.55rem;
+}
+
+.sysop-status-badge.state-healthy,
+.sysop-tab .sysop-operations-state.state-healthy { background: #d9f1e2; color: #23633d; }
+.sysop-status-badge.state-degraded,
+.sysop-tab .sysop-operations-state.state-degraded { background: #fff0cc; color: #825313; }
+.sysop-status-badge.state-unavailable,
+.sysop-tab .sysop-operations-state.state-unavailable { background: #fae0e3; color: #8f1f2a; }
+.sysop-status-badge.state-unknown,
+.sysop-tab .sysop-operations-state.state-unknown { background: #e4e9ef; color: #4b5968; }
+
+.sysop-status-section {
+    border-top: 1px solid var(--yenda-border);
+    padding: 1.25rem 1.4rem;
+}
+
+.sysop-status-section > p {
+    color: var(--yenda-muted);
+    font-size: 0.84rem;
+    margin: 0.35rem 0 0;
+}
+
+.sysop-status-section .sysop-status-grid {
+    padding: 1rem 0 0;
+}
+
+.sysop-status-section-summary {
+    font-weight: 650;
+}
+
+.sysop-incident-list {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.sysop-incident {
+    background: #fbfcfd;
+    border: 1px solid var(--yenda-border);
+    border-left: 4px solid #b7791f;
+    border-radius: 0.45rem;
+    padding: 0.9rem 1rem;
+}
+
+.sysop-incident.severity-error,
+.sysop-incident.severity-critical {
+    border-left-color: var(--yenda-danger);
+}
+
+.sysop-incident-heading,
+.sysop-incident-reference,
+.sysop-extension-item {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+}
+
+.sysop-incident-heading h4 {
+    font-size: 0.9rem;
+    margin: 0;
+}
+
+.sysop-incident-severity {
+    color: #825313;
+    font-size: 0.74rem;
+    font-weight: 750;
+    text-transform: uppercase;
+}
+
+.sysop-incident-severity.severity-error,
+.sysop-incident-severity.severity-critical {
+    color: var(--yenda-danger);
+}
+
+.sysop-incident-meta {
+    color: var(--yenda-muted);
+    font-size: 0.76rem;
+    margin: 0.45rem 0 0.75rem;
+}
+
+.sysop-incident-reference code {
+    background: #edf1f5;
+    border-radius: 0.25rem;
+    color: #31465e;
+    overflow-wrap: anywhere;
+    padding: 0.3rem 0.45rem;
+}
+
+.sysop-extension-list {
+    display: grid;
+    gap: 0.55rem;
+    margin-top: 1rem;
+}
+
+.sysop-extension-item {
+    background: #f5f7fa;
+    border-radius: 0.4rem;
+    padding: 0.7rem 0.85rem;
+}
+
+.sysop-empty {
+    align-items: center;
+    color: #778493;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    justify-content: center;
+    min-height: 12rem;
+    padding: 2rem;
+    text-align: center;
+}
+
+.sysop-empty > i {
+    color: #a8b4c2;
+    font-size: 2rem;
+}
+
+.sysop-empty p {
+    margin: 0;
+}
+
+.sysop-project-list {
+    padding: 0.6rem 1rem 1rem;
+}
+
+.sysop-project {
+    border: 1px solid var(--yenda-border);
+    border-radius: 0.5rem;
+    margin-top: 0.55rem;
+    overflow: hidden;
+}
+
+.sysop-project > summary {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    list-style: none;
+    min-height: 4.5rem;
+    padding: 0.85rem 1.1rem;
+}
+
+.sysop-project > summary::-webkit-details-marker {
+    display: none;
+}
+
+.sysop-project > summary:hover,
+.sysop-project[open] > summary {
+    background: var(--yenda-blue-soft);
+}
+
+.sysop-project-main strong,
+.sysop-project-main > span,
+.sysop-secondary-line,
+.sysop-stat-label {
+    display: block;
+}
+
+.sysop-project-main strong {
+    font-size: 1rem;
+}
+
+.sysop-id {
+    font-weight: 600;
+    margin-left: 0.5rem;
+}
+
+.sysop-project-main > span,
+.sysop-secondary-line,
+.sysop-stat-label {
+    color: var(--yenda-muted);
+    font-size: 0.8rem;
+    margin-top: 0.2rem;
+}
+
+.sysop-project-chevron {
+    color: #6c7987;
+    transition: transform 150ms ease;
+}
+
+.sysop-project[open] .sysop-project-chevron {
+    transform: rotate(180deg);
+}
+
+.sysop-project-content {
+    border-top: 1px solid var(--yenda-border);
+}
+
+.sysop-project-overview {
+    align-items: center;
+    background: #fbfcfd;
+    border-bottom: 1px solid var(--yenda-border);
+    display: flex;
+    justify-content: space-between;
+    padding: 1rem 1.1rem;
+}
+
+.sysop-loading {
+    color: var(--yenda-muted);
+    padding: 1.5rem;
+    text-align: center;
+}
+
+.sysop-role-select {
+    max-width: 11rem;
+}
+
+.sysop-inline-error {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    margin: 1rem;
+}
+
+.sysop-footer {
+    background: #e4e9ef;
+    border-top: 1px solid #cad3de;
+    color: var(--yenda-muted);
+    display: flex;
+    font-size: 0.75rem;
+    justify-content: space-between;
+    padding: 0.55rem 1.25rem;
+}
+
+.sysop-dialog {
+    background: #fff;
+    border: 0;
+    border-radius: 0.65rem;
+    box-shadow: var(--yenda-shadow);
+    color: var(--yenda-ink);
+    max-height: min(90vh, 52rem);
+    max-width: min(42rem, calc(100vw - 2rem));
+    overflow: auto;
+    padding: 0;
+    width: 100%;
+}
+
+.sysop-dialog::backdrop {
+    background: rgba(16, 27, 42, 0.68);
+    backdrop-filter: blur(2px);
+}
+
+.sysop-dialog-header {
+    align-items: start;
+    background: linear-gradient(110deg, var(--yenda-blue), var(--yenda-blue-dark));
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    padding: 1.2rem 1.35rem;
+}
+
+.sysop-dialog-header p {
+    color: #dbe8f8;
+}
+
+.sysop-dialog-form {
+    padding: 1.35rem;
+}
+
+.sysop-dialog-error[hidden] {
+    display: none;
+}
+
+.sysop-form-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 1rem;
+}
+
+.sysop-form-hint {
+    color: var(--yenda-muted);
+    font-size: 0.82rem;
+    margin: -0.2rem 0 1rem;
+}
+
+.sysop-dialog-actions {
+    align-items: center;
+    border-top: 1px solid var(--yenda-border);
+    display: flex;
+    gap: 0.65rem;
+    justify-content: flex-end;
+    margin: 1.25rem -1.35rem -1.35rem;
+    padding: 1rem 1.35rem;
+}
+
+.sysop-danger-notice {
+    line-height: 1.55;
+}
+
+[aria-busy="true"] .fa-rotate,
+.sysop-refresh:disabled .fa-rotate {
+    animation: sysop-spin 0.9s linear infinite;
+}
+
+@keyframes sysop-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (max-width: 760px) {
+    .sysop-header,
+    .sysop-welcome,
+    .sysop-card-header,
+    .sysop-project-overview {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .sysop-header,
+    .sysop-welcome,
+    .sysop-card-header,
+    .sysop-project-overview {
+        gap: 1rem;
+    }
+
+    .sysop-header-actions .btn,
+    .sysop-card-header > .btn {
+        flex: 1;
+    }
+
+    .sysop-welcome > p {
+        text-align: left;
+    }
+
+    .sysop-page {
+        padding: 1rem;
+    }
+
+    .sysop-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .sysop-status-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .sysop-operations-summary,
+    .sysop-incident-heading,
+    .sysop-incident-reference,
+    .sysop-extension-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .sysop-row-actions {
+        justify-content: flex-start;
+    }
+
+    .sysop-dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .sysop-dialog-actions .btn {
+        width: 100%;
+    }
+}
+
+@media (max-width: 470px) {
+    .sysop-login-card {
+        padding: 1.6rem 1.25rem 1rem;
+    }
+
+    .sysop-login-footer,
+    .sysop-footer {
+        gap: 0.35rem;
+        flex-direction: column;
+    }
+
+    .sysop-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .sysop-tab {
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}

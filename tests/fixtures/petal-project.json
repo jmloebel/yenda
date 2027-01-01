@@ -1,0 +1,137 @@
+{
+  "project": {
+    "id": 7,
+    "defLang": {"id": 1, "languageId": "de"},
+    "languages": [
+      {"id": 1, "languageId": "de"},
+      {"id": 2, "languageId": "en"}
+    ],
+    "metadata": [
+      {"lang": "de", "title": "Projekt & Test"},
+      {"lang": "en", "title": "Project Test"}
+    ],
+    "templates": [
+      {"id": 1, "namespacePrefix": "HIBase", "namespaceURI": "http://hyperimage.ws/PeTAL/HIBase/2.0", "entries": []},
+      {
+        "id": 2,
+        "namespacePrefix": "custom",
+        "namespaceURI": "urn:yenda:test:custom",
+        "namespaceURL": "https://example.test/custom.xsd",
+        "entries": [
+          {
+            "id": 201,
+            "tagname": "note",
+            "richText": true,
+            "displayNames": [
+              {"language": "de", "displayName": "Notiz"},
+              {"language": "en", "displayName": "Note"}
+            ]
+          }
+        ]
+      }
+    ],
+    "startObjectInfo": {"id": 20, "baseID": 20, "base": "YLObject", "uuid": "20000000-0000-4000-8000-000000000020"}
+  },
+  "groups": [
+    {
+      "id": 1,
+      "base": "YLGroup",
+      "type": "regular",
+      "timestamp": 1700000000000,
+      "sortOrder": "20,10,30,40",
+      "metadata": [
+        {"language": "de", "contents": [{"key": "HIBase.title", "value": "Hauptgruppe"}, {"key": "HIBase.comment", "value": "{#}regular{#}Kommentar"}]}
+      ]
+    }
+  ],
+  "groupContents": {
+    "1": [
+      {"id": 10, "baseID": 10, "base": "YLText", "uuid": "10000000-0000-4000-8000-000000000010"},
+      {"id": 20, "baseID": 20, "base": "YLObject", "uuid": "20000000-0000-4000-8000-000000000020"},
+      {"id": 30, "baseID": 30, "base": "YLLightTable", "uuid": "30000000-0000-4000-8000-000000000030"},
+      {"id": 40, "baseID": 40, "base": "YLURL", "uuid": "40000000-0000-4000-8000-000000000040"}
+    ]
+  },
+  "bases": {
+    "10": {
+      "id": 10,
+      "base": "YLText",
+      "uuid": "10000000-0000-4000-8000-000000000010",
+      "timestamp": 1700000001000,
+      "metadata": [
+        {"language": "de", "contents": [{"key": "HIBase.title", "value": "Texttitel"}, {"key": "HIBase.content", "value": "{#}regular{#}Ein & <Text>\n{#}link:V21{#}Zur Ansicht"}]}
+      ]
+    },
+    "20": {
+      "id": 20,
+      "base": "YLObject",
+      "uuid": "20000000-0000-4000-8000-000000000020",
+      "timestamp": 1700000002000,
+      "sortOrder": "22,21",
+      "defaultView": {"id": 21, "baseID": 21, "base": "YLView", "uuid": "21000000-0000-4000-8000-000000000021"},
+      "views": [
+        {
+          "id": 21,
+          "base": "YLView",
+          "uuid": "21000000-0000-4000-8000-000000000021",
+          "timestamp": 1700000003000,
+          "filename": "ansicht ä.jpg",
+          "mimeType": "image/jpeg",
+          "hash": "sha256-test",
+          "width": 1200,
+          "height": 800,
+          "sortOrder": "31",
+          "metadata": [
+            {"language": "de", "contents": [{"key": "HIBase.title", "value": "Ansicht"}, {"key": "HIBase.source", "value": "Quelle"}, {"key": "HIBase.comment", "value": "{#}italic{#}Bildnotiz"}]}
+          ],
+          "layers": [
+            {
+              "id": 31,
+              "base": "YLLayer",
+              "uuid": "31000000-0000-4000-8000-000000000031",
+              "timestamp": 1700000004000,
+              "red": 12,
+              "green": 34,
+              "blue": 56,
+              "opacity": 0.65,
+              "polygons": "R;0.1#0.2;0.5#0.2;0.5#0.6;0.1#0.6|U;0.2#0.2;0.8#0.3;0.4#0.9",
+              "linkInfo": {"id": 10, "baseID": 10, "base": "YLText", "uuid": "10000000-0000-4000-8000-000000000010"},
+              "metadata": [
+                {"language": "de", "contents": [{"key": "HIBase.title", "value": "Ebene"}, {"key": "HIBase.comment", "value": "{#}bold{#}Markierung"}]}
+              ]
+            }
+          ]
+        },
+        {
+          "id": 22,
+          "base": "YLInscription",
+          "uuid": "22000000-0000-4000-8000-000000000022",
+          "timestamp": 1700000005000,
+          "metadata": [
+            {"language": "de", "contents": [{"key": "HIBase.content", "value": "{#}underline{#}Inschrift"}]}
+          ]
+        }
+      ],
+      "metadata": [
+        {"language": "de", "contents": [{"key": "custom.note", "value": "{#}regular{#}Objektnotiz"}]}
+      ]
+    },
+    "30": {
+      "id": 30,
+      "base": "YLLightTable",
+      "uuid": "30000000-0000-4000-8000-000000000030",
+      "timestamp": 1700000006000,
+      "title": "Lichttisch",
+      "xml": "<lita id=\"X30\"><title xml:lang=\"de\">Lichttisch</title><frame x=\"10.4\" y=\"64.4\" width=\"200.5\" height=\"120.5\"><frameContent ref=\"#V21/\" x=\"0\" y=\"0\" width=\"200.2\" height=\"120.7\" /></frame><frameAnn visible=\"true\" x=\"14\" y=\"88\" width=\"200\" height=\"120\"><annotation xml:lang=\"de\"><line><link ref=\"#T10\">Text</link></line></annotation></frameAnn></lita>"
+    },
+    "40": {
+      "id": 40,
+      "base": "YLURL",
+      "uuid": "40000000-0000-4000-8000-000000000040",
+      "timestamp": 1700000007000,
+      "title": "Externe Seite",
+      "url": "https://example.org/?a=1&b=2",
+      "lastAccess": "{#}regular{#}Zuletzt geprüft"
+    }
+  }
+}

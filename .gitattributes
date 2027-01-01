@@ -1,0 +1,3 @@
+# Preserve reviewed third-party distributions byte-for-byte. Their upstream
+# formatting is verified by scripts/sync-browser-vendor.mjs, not Git whitespace.
+public/libs/mirador.min.js -whitespace

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Mirador 4.2.4 · Yenda source build interoperability</title>
+    <link rel="stylesheet" href="/interop/viewer.css">
+</head>
+<body>
+<header class="harness-bar">
+    <strong>Mirador 4.2.4 · shipped source build</strong>
+    <span id="status" role="status">Preparing authenticated fixture…</span>
+    <a href="/interop/">Harness home</a>
+</header>
+<main id="viewer" class="viewer" aria-label="Mirador interoperability test"></main>
+<script src="/interop/viewer-common.js"></script>
+<script src="/interop/assets/mirador/mirador.min.js"></script>
+<script>
+window.YendaInterop.run('mirador', async function (fixture, mountId) {
+    if (!window.Mirador || typeof window.Mirador.viewer !== 'function') {
+        throw new Error('Pinned Mirador bundle did not expose Mirador.viewer.');
+    }
+    const viewer = window.Mirador.viewer({
+        id: mountId,
+        language: 'en',
+        windows: [{
+            manifestId: fixture.manifestId,
+            canvasId: fixture.canvasIds[0],
+            sideBarOpen: true,
+            sideBarPanel: 'canvas',
+            highlightAllAnnotations: true
+        }],
+        window: {
+            allowClose: false,
+            allowMaximize: false,
+            panels: {annotations: true},
+            sideBarOpen: true,
+            sideBarPanel: 'canvas',
+            highlightAllAnnotations: true
+        },
+        annotations: {filteredMotivations: []}
+    });
+    window.__YENDA_INTEROP_VIEWER = viewer;
+});
+</script>
+</body>
+</html>

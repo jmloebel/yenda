@@ -1,0 +1,24 @@
+[Unit]
+Description=Yenda local OCR research assistance
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/yenda/app
+Environment=APP_ENV=prod APP_DEBUG=0
+ExecStart=/usr/bin/php bin/console app:research-assistance-worker --env=prod --no-debug
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/yenda/app/var
+ReadOnlyPaths=/srv/yenda/media
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,478 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+contract="$root/resources/docker/qualification-contract-v1.json"
+env_file=${YENDA_DOCKER_ENV_FILE:-"$root/.env.docker"}
+project_name=${YENDA_DOCKER_PROJECT_NAME:-}
+temporary=''
+
+usage() {
+    cat <<'EOF'
+Usage:
+  bin/yenda-docker-qualification init REPORT --participant-role ROLE --experience LEVEL --browser NAME --cold-images 0|1 [--release-bundle RELEASE.json]
+  bin/yenda-docker-qualification fingerprint OUTPUT.json
+  bin/yenda-docker-qualification record REPORT SCENARIO EVIDENCE.json --started-at UTC --completed-at UTC
+  bin/yenda-docker-qualification complete REPORT
+  bin/yenda-docker-qualification validate REPORT [--complete]
+  bin/yenda-docker-qualification merge OUTPUT.json AMD64-REPORT ARM64-REPORT
+
+Reports contain bounded outcome evidence only. Never put a name, email,
+credential, cookie, token, research content or server path in an evidence file.
+EOF
+}
+
+fail() {
+    printf 'Yenda Docker qualification refused: %s\n' "$*" >&2
+    exit 78
+}
+
+cleanup() {
+    [ -z "$temporary" ] || rm -f -- "$temporary"
+}
+trap cleanup EXIT HUP INT TERM
+
+require_tool() {
+    command -v "$1" >/dev/null 2>&1 || fail "$1 is required."
+}
+
+regular_input() {
+    [ -f "$1" ] && [ ! -L "$1" ] && [ -r "$1" ] || fail "Use a readable regular file: $1"
+}
+
+prepare_output() {
+    target=$1
+    [ ! -e "$target" ] && [ ! -L "$target" ] || fail "Output already exists: $target"
+    directory=$(CDPATH= cd -- "$(dirname -- "$target")" 2>/dev/null && pwd) || fail 'The output directory must already exist.'
+    temporary=$(mktemp "$directory/.yenda-qualification.XXXXXX") || fail 'Could not create a private output file.'
+    chmod 0600 "$temporary"
+}
+
+replace_report() {
+    target=$1
+    regular_input "$target"
+    directory=$(CDPATH= cd -- "$(dirname -- "$target")" && pwd)
+    temporary=$(mktemp "$directory/.yenda-qualification.XXXXXX") || fail 'Could not stage the report update.'
+    chmod 0600 "$temporary"
+}
+
+publish_output() {
+    target=$1
+    mode=${2:-0600}
+    chmod "$mode" "$temporary"
+    mv -f -- "$temporary" "$target"
+    temporary=''
+}
+
+sha256_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{print $1}'
+    else
+        fail 'sha256sum or shasum is required.'
+    fi
+}
+
+sha256_stream() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 | awk '{print $1}'
+    else
+        fail 'sha256sum or shasum is required.'
+    fi
+}
+
+compose() {
+    [ -f "$env_file" ] || fail "Missing Docker environment file: $env_file"
+    if [ -n "$project_name" ]; then
+        docker compose -p "$project_name" --env-file "$env_file" -f "$root/compose.yaml" "$@"
+    else
+        docker compose --env-file "$env_file" -f "$root/compose.yaml" "$@"
+    fi
+}
+
+normalize_architecture() {
+    case "$1" in
+        amd64|x86_64|x86-64) printf '%s\n' amd64 ;;
+        arm64|aarch64) printf '%s\n' arm64 ;;
+        *) fail "Unsupported Docker architecture: $1" ;;
+    esac
+}
+
+reference_repository() {
+    value=${1%@*}
+    leaf=${value##*/}
+    case "$leaf" in *:*) value=${value%:*} ;; esac
+    printf '%s\n' "$value"
+}
+
+reference_digest() {
+    case "$1" in
+        *@sha256:*) value=${1##*@}; printf '%s\n' "$value" ;;
+        *) printf '%s\n' '' ;;
+    esac
+}
+
+validate_report() (
+    report=$1
+    complete=${2:-0}
+    regular_input "$report"
+    [ "$(wc -c < "$report" | tr -d ' ')" -le 262144 ] || fail 'The qualification report is oversized.'
+    contract_hash=$(sha256_file "$contract")
+    jq -e --arg complete "$complete" --arg contractHash "$contract_hash" --slurpfile contract "$contract" '
+      def exactKeys($wanted): (keys | sort) == ($wanted | sort);
+      def iso: type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$") and ((try fromdateiso8601 catch null) != null);
+      def semver: sub("^v"; "") | split(".") | map(tonumber);
+      def typed($kind):
+        if $kind == "boolean" then type == "boolean"
+        elif $kind == "nonNegativeInteger" then type == "number" and floor == . and . >= 0
+        elif $kind == "sha256" then type == "string" and test("^[0-9a-f]{64}$")
+        elif $kind == "backupId" then type == "string" and test("^yenda-backup-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$")
+        elif $kind == "updateId" then type == "string" and test("^yenda-update-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$")
+        elif $kind == "httpsUrl" then type == "string" and length <= 500 and test("^https://[A-Za-z0-9.\\-\\[\\]:]+(?:/[^[:space:]]*)?$") and (contains("@") | not) and (test("[?#]") | not)
+        elif $kind == "assistance" then . == "none" or . == "documentation" or . == "facilitator"
+        elif $kind == "shortText" then type == "string" and length >= 1 and length <= 80 and (test("[[:cntrl:]]") | not)
+        else false end;
+      def validRecord($scenario; $record):
+        ($record | exactKeys(["category","completedAt","elapsedSeconds","evidence","outcomeCode","startedAt","status"]))
+        and $record.status == "pass"
+        and $record.category == $scenario.category
+        and $record.outcomeCode == $scenario.outcomeCode
+        and ($record.startedAt | iso) and ($record.completedAt | iso)
+        and ($record.elapsedSeconds | type == "number" and floor == . and . >= 0)
+        and $record.elapsedSeconds == (($record.completedAt | fromdateiso8601) - ($record.startedAt | fromdateiso8601))
+        and (($scenario.maxSeconds == null) or $record.elapsedSeconds <= $scenario.maxSeconds)
+        and ($record.evidence | type == "object")
+        and (($record.evidence | keys | sort) == ($scenario.evidence | keys | sort))
+        and ([($scenario.evidence | to_entries[]) as $item | ($record.evidence[$item.key] | typed($item.value))] | all)
+        and ([($scenario.expected // {} | to_entries[]) as $item | $record.evidence[$item.key] == $item.value] | all)
+        and ($scenario.id != "clone_to_first_annotation" or $record.evidence.loginToAnnotationSeconds <= $record.elapsedSeconds)
+        and ([($scenario.equalGroups // [])[] as $group | ([$group[] as $key | $record.evidence[$key]] | unique | length) == 1] | all)
+        and ([($scenario.differentGroups // [])[] as $group | ([$group[] as $key | $record.evidence[$key]] | unique | length) == ($group | length)] | all);
+      . as $report | $contract[0] as $c |
+      ($c | exactKeys(["architectures","canonicalImages","minimumVersions","profile","release","scenarios"]))
+      and $c.profile == "yenda-docker-qualification-contract-v1"
+      and $report.profile == "yenda-docker-qualification-v1"
+      and ($report | exactKeys(["completedAt","contractSha256","environment","participant","profile","qualificationLevel","release","scenarios","startedAt"]))
+      and $report.contractSha256 == $contractHash
+      and ($report.qualificationLevel == "development" or $report.qualificationLevel == "release")
+      and ($report.startedAt | iso)
+      and ($report.completedAt == null or ($report.completedAt | iso))
+      and ($report.completedAt == null or (($report.completedAt | fromdateiso8601) >= ($report.startedAt | fromdateiso8601)))
+      and ($report.release | exactKeys(["application","build","bundleSha256","database","sourceRevision","version"]))
+      and $report.release.version == $c.release.version and $report.release.build == $c.release.build
+      and ($report.release.bundleSha256 == null or ($report.release.bundleSha256 | test("^[0-9a-f]{64}$")))
+      and ($report.release.sourceRevision == "unknown" or ($report.release.sourceRevision | test("^[0-9a-f]{40}$")))
+      and ($report.release.application | exactKeys(["indexDigest","localImageId","reference","repository"]))
+      and ($report.release.database | exactKeys(["indexDigest","localImageId","reference","repository"]))
+      and ([$report.release.application.localImageId, $report.release.database.localImageId] | all(test("^sha256:[0-9a-f]{64}$")))
+      and ([$report.release.application.reference, $report.release.database.reference] | all(type == "string" and length >= 1 and length <= 500 and (test("[[:space:]]") | not)))
+      and ([$report.release.application.indexDigest, $report.release.database.indexDigest] | all(. == null or test("^sha256:[0-9a-f]{64}$")))
+      and (if $report.qualificationLevel == "release" then
+        $report.release.sourceRevision != "unknown"
+        and $report.release.bundleSha256 != null
+        and $report.release.application.repository == $c.canonicalImages.application
+        and $report.release.database.repository == $c.canonicalImages.database
+        and $report.release.application.indexDigest != null and $report.release.database.indexDigest != null
+      else $report.release.bundleSha256 == null end)
+      and ($report.environment | exactKeys(["architecture","browser","coldImages","dockerBuildx","dockerCompose","dockerEngine","operatingSystem"]))
+      and ($c.architectures | index($report.environment.architecture)) != null
+      and ($report.environment.operatingSystem == "linux")
+      and ($report.environment.coldImages | type == "boolean")
+      and ($report.environment.browser | type == "string" and length >= 1 and length <= 80 and (test("[[:cntrl:]]") | not))
+      and (($report.environment.dockerEngine | semver) >= ($c.minimumVersions.dockerEngine | semver))
+      and (($report.environment.dockerCompose | semver) >= ($c.minimumVersions.dockerCompose | semver))
+      and (($report.environment.dockerBuildx | semver) >= ($c.minimumVersions.dockerBuildx | semver))
+      and ($report.participant | exactKeys(["experience","role"]))
+      and (["researcher","dh-lab","administrator","evaluator"] | index($report.participant.role)) != null
+      and (["first-time","returning"] | index($report.participant.experience)) != null
+      and ($report.scenarios | type == "object")
+      and ([($report.scenarios | keys[]) as $id | ($c.scenarios | map(.id) | index($id)) != null] | all)
+      and ([($report.scenarios | to_entries[]) as $item | ($c.scenarios[] | select(.id == $item.key)) as $scenario | validRecord($scenario; $item.value)] | all)
+      and ($report.completedAt == null or ([($report.scenarios[]? | .completedAt | fromdateiso8601)] | all(. <= ($report.completedAt | fromdateiso8601))))
+      and (if $report.completedAt != null or $complete == "1" then
+        $report.completedAt != null
+        and (($report.scenarios | keys | sort) == ($c.scenarios | map(.id) | sort))
+      else true end)
+    ' "$report" >/dev/null || fail 'The qualification report is incomplete, malformed or fails its evidence contract.'
+)
+
+init_report() {
+    report=${1:-}; [ -n "$report" ] || { usage >&2; exit 64; }; shift
+    role=''; experience=''; browser=''; cold=''; release_bundle=''
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --participant-role) [ "$#" -ge 2 ] || exit 64; role=$2; shift 2 ;;
+            --experience) [ "$#" -ge 2 ] || exit 64; experience=$2; shift 2 ;;
+            --browser) [ "$#" -ge 2 ] || exit 64; browser=$2; shift 2 ;;
+            --cold-images) [ "$#" -ge 2 ] || exit 64; cold=$2; shift 2 ;;
+            --release-bundle) [ "$#" -ge 2 ] || exit 64; release_bundle=$2; shift 2 ;;
+            *) usage >&2; exit 64 ;;
+        esac
+    done
+    printf '%s' "$browser" | grep -Eq '^[^[:cntrl:]]{1,80}$' || fail 'Browser must be a short non-sensitive name and version.'
+    case "$role" in researcher|dh-lab|administrator|evaluator) ;; *) fail 'Participant role is invalid.' ;; esac
+    case "$experience" in first-time|returning) ;; *) fail 'Experience must be first-time or returning.' ;; esac
+    case "$cold" in 0) cold_json=false ;; 1) cold_json=true ;; *) fail 'Cold-images must be 0 or 1.' ;; esac
+    require_tool docker; require_tool jq
+    docker compose version >/dev/null 2>&1 || fail 'Docker Compose v2 is required.'
+    docker buildx version >/dev/null 2>&1 || fail 'Docker Buildx is required.'
+    config=$(compose config --format json)
+    application_reference=$(printf '%s' "$config" | jq -er '.services.web.image') || fail 'Could not resolve the application image.'
+    database_reference=$(printf '%s' "$config" | jq -er '.services.database.image') || fail 'Could not resolve the database image.'
+    application_inspect=$(docker image inspect "$application_reference" --format '{{json .}}') || fail 'Pull or build the configured application image first.'
+    database_inspect=$(docker image inspect "$database_reference" --format '{{json .}}') || fail 'Pull or build the configured database image first.'
+    server=$(docker version --format '{{json .Server}}') || fail 'The Docker server is unavailable.'
+    architecture=$(normalize_architecture "$(printf '%s' "$server" | jq -er '.Arch')")
+    operating_system=$(printf '%s' "$server" | jq -er '.Os')
+    docker_engine=$(printf '%s' "$server" | jq -er '.Version' | sed 's/^v//')
+    docker_compose=$(docker compose version --short | sed 's/^v//')
+    docker_buildx=$(docker buildx version | sed -nE 's/.*[[:space:]]v?([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n 1)
+    [ -n "$docker_buildx" ] || fail 'Could not determine the Docker Buildx version.'
+    application_architecture=$(normalize_architecture "$(printf '%s' "$application_inspect" | jq -er '.Architecture')")
+    database_architecture=$(normalize_architecture "$(printf '%s' "$database_inspect" | jq -er '.Architecture')")
+    [ "$architecture" = "$application_architecture" ] && [ "$architecture" = "$database_architecture" ] || fail 'Images must run on the Docker server native architecture.'
+    version=$(printf '%s' "$application_inspect" | jq -er '.Config.Labels["org.opencontainers.image.version"]')
+    build=$(printf '%s' "$application_inspect" | jq -er '.Config.Labels["eu.yenda.build"]')
+    revision=$(printf '%s' "$application_inspect" | jq -er '.Config.Labels["org.opencontainers.image.revision"] // "unknown"')
+    database_version=$(printf '%s' "$database_inspect" | jq -er '.Config.Labels["org.opencontainers.image.version"]')
+    database_build=$(printf '%s' "$database_inspect" | jq -er '.Config.Labels["eu.yenda.build"]')
+    database_revision=$(printf '%s' "$database_inspect" | jq -er '.Config.Labels["org.opencontainers.image.revision"] // "unknown"')
+    expected_version=$(jq -er '.release.version' "$contract")
+    expected_build=$(jq -er '.release.build' "$contract")
+    [ "$version" = "$expected_version" ] && [ "$database_version" = "$version" ] || fail 'Application, database and qualification versions differ.'
+    [ "$build" = "$expected_build" ] && [ "$database_build" = "$build" ] || fail 'Application, database and qualification builds differ.'
+    [ "$revision" = "$database_revision" ] || fail 'Application and database source revisions differ.'
+    application_repository=$(reference_repository "$application_reference")
+    database_repository=$(reference_repository "$database_reference")
+    application_digest=$(reference_digest "$application_reference")
+    database_digest=$(reference_digest "$database_reference")
+    canonical_application=$(jq -er '.canonicalImages.application' "$contract")
+    canonical_database=$(jq -er '.canonicalImages.database' "$contract")
+    if [ "$application_repository" = "$canonical_application" ] && [ "$database_repository" = "$canonical_database" ] \
+        && [ -n "$application_digest" ] && [ -n "$database_digest" ]; then
+        qualification_level=release
+        [ -n "$release_bundle" ] || fail 'A signed release bundle is required for release qualification.'
+        "$root/bin/yenda-release" verify "$release_bundle" >/dev/null \
+          || fail 'The signed release bundle or its online supply-chain evidence is invalid.'
+        [ "$(jq -er '.version' "$release_bundle")" = "$version" ] \
+          && [ "$(jq -er '.build' "$release_bundle")" = "$build" ] \
+          && [ "$(jq -er '.source.revision' "$release_bundle")" = "$revision" ] \
+          && [ "$(jq -er '.images.application.digest' "$release_bundle")" = "$application_digest" ] \
+          && [ "$(jq -er '.images.database.digest' "$release_bundle")" = "$database_digest" ] \
+          || fail 'The signed release bundle does not identify the running release images.'
+        bundle_hash=$(sha256_file "$release_bundle")
+    else
+        [ -z "$application_digest" ] && [ -z "$database_digest" ] || fail 'Mixed digest-selected and mutable-only images cannot be qualified.'
+        [ -z "$release_bundle" ] || fail 'A release bundle cannot qualify locally built mutable images.'
+        qualification_level=development
+        bundle_hash=''
+    fi
+    application_id=$(printf '%s' "$application_inspect" | jq -er '.Id')
+    database_id=$(printf '%s' "$database_inspect" | jq -er '.Id')
+    started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    contract_hash=$(sha256_file "$contract")
+    prepare_output "$report"
+    jq -n \
+      --arg profile yenda-docker-qualification-v1 --arg contractSha256 "$contract_hash" \
+      --arg qualificationLevel "$qualification_level" --arg version "$version" --argjson build "$build" \
+      --arg sourceRevision "$revision" --arg bundleSha256 "$bundle_hash" --arg appRepository "$application_repository" \
+      --arg appReference "$application_reference" --arg appDigest "$application_digest" --arg appId "$application_id" \
+      --arg dbRepository "$database_repository" --arg dbReference "$database_reference" \
+      --arg dbDigest "$database_digest" --arg dbId "$database_id" --arg architecture "$architecture" \
+      --arg operatingSystem "$operating_system" --arg dockerEngine "$docker_engine" \
+      --arg dockerCompose "$docker_compose" --arg dockerBuildx "$docker_buildx" --arg browser "$browser" \
+      --argjson coldImages "$cold_json" --arg role "$role" --arg experience "$experience" --arg startedAt "$started" '
+        {
+          profile:$profile, contractSha256:$contractSha256, qualificationLevel:$qualificationLevel,
+          release:{version:$version,build:$build,sourceRevision:$sourceRevision,bundleSha256:(if $bundleSha256 == "" then null else $bundleSha256 end),
+            application:{repository:$appRepository,reference:$appReference,indexDigest:(if $appDigest == "" then null else $appDigest end),localImageId:$appId},
+            database:{repository:$dbRepository,reference:$dbReference,indexDigest:(if $dbDigest == "" then null else $dbDigest end),localImageId:$dbId}},
+          environment:{architecture:$architecture,operatingSystem:$operatingSystem,dockerEngine:$dockerEngine,dockerCompose:$dockerCompose,dockerBuildx:$dockerBuildx,browser:$browser,coldImages:$coldImages},
+          participant:{role:$role,experience:$experience},startedAt:$startedAt,completedAt:null,scenarios:{}
+        }
+      ' > "$temporary"
+    validate_report "$temporary" 0
+    publish_output "$report" 0600
+    printf 'Initialized %s %s qualification report: %s\n' "$qualification_level" "$architecture" "$report"
+}
+
+record_scenario() {
+    report=${1:-}; scenario=${2:-}; evidence=${3:-}
+    [ -n "$report" ] && [ -n "$scenario" ] && [ -n "$evidence" ] || { usage >&2; exit 64; }
+    shift 3
+    started=''; completed=''
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --started-at) [ "$#" -ge 2 ] || exit 64; started=$2; shift 2 ;;
+            --completed-at) [ "$#" -ge 2 ] || exit 64; completed=$2; shift 2 ;;
+            *) usage >&2; exit 64 ;;
+        esac
+    done
+    [ -n "$started" ] && [ -n "$completed" ] || fail 'Both UTC start and completion timestamps are required.'
+    validate_report "$report" 0
+    [ "$(jq -r '.completedAt == null' "$report")" = true ] || fail 'A completed report is immutable.'
+    [ "$(jq -r --arg id "$scenario" '.scenarios | has($id)' "$report")" = false ] || fail 'Recorded scenario evidence is immutable.'
+    regular_input "$evidence"
+    [ "$(wc -c < "$evidence" | tr -d ' ')" -le 16384 ] || fail 'The scenario evidence is oversized.'
+    jq -e 'type == "object"' "$evidence" >/dev/null || fail 'Scenario evidence must be one JSON object.'
+    replace_report "$report"
+    jq --arg id "$scenario" --arg started "$started" --arg completed "$completed" \
+      --slurpfile evidence "$evidence" --slurpfile contract "$contract" '
+        ($contract[0].scenarios[] | select(.id == $id)) as $scenario
+        | if $scenario == null then error("unknown scenario") else . end
+        | (($completed | fromdateiso8601) - ($started | fromdateiso8601)) as $elapsed
+        | .scenarios[$id] = {status:"pass",category:$scenario.category,outcomeCode:$scenario.outcomeCode,startedAt:$started,completedAt:$completed,elapsedSeconds:$elapsed,evidence:$evidence[0]}
+      ' "$report" > "$temporary" 2>/dev/null || fail 'Scenario or timestamps are invalid.'
+    validate_report "$temporary" 0
+    publish_output "$report" 0600
+    printf 'Recorded qualifying evidence for %s.\n' "$scenario"
+}
+
+complete_report() {
+    report=${1:-}; [ -n "$report" ] && [ "$#" -eq 1 ] || { usage >&2; exit 64; }
+    validate_report "$report" 0
+    [ "$(jq -r '.completedAt == null' "$report")" = true ] || fail 'The report is already complete.'
+    replace_report "$report"
+    completed=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    jq --arg completed "$completed" '.completedAt = $completed' "$report" > "$temporary"
+    validate_report "$temporary" 1
+    publish_output "$report" 0600
+    printf 'Completed qualification report: %s\n' "$report"
+}
+
+merge_reports() {
+    output=${1:-}; amd64_report=${2:-}; arm64_report=${3:-}
+    [ -n "$output" ] && [ -n "$amd64_report" ] && [ -n "$arm64_report" ] && [ "$#" -eq 3 ] || { usage >&2; exit 64; }
+    validate_report "$amd64_report" 1
+    validate_report "$arm64_report" 1
+    [ "$(jq -r '.qualificationLevel' "$amd64_report")" = release ] && [ "$(jq -r '.qualificationLevel' "$arm64_report")" = release ] || fail 'Only signed-release reports can close F5-T7.'
+    [ "$(jq -r '.environment.architecture' "$amd64_report")" = amd64 ] || fail 'The first report must be native amd64 evidence.'
+    [ "$(jq -r '.environment.architecture' "$arm64_report")" = arm64 ] || fail 'The second report must be native arm64 evidence.'
+    identity_filter='{version:.release.version,build:.release.build,sourceRevision:.release.sourceRevision,bundleSha256:.release.bundleSha256,applicationRepository:.release.application.repository,applicationIndexDigest:.release.application.indexDigest,databaseRepository:.release.database.repository,databaseIndexDigest:.release.database.indexDigest}'
+    amd64_identity=$(jq -c "$identity_filter" "$amd64_report")
+    arm64_identity=$(jq -c "$identity_filter" "$arm64_report")
+    [ "$amd64_identity" = "$arm64_identity" ] || fail 'Architecture reports do not qualify the same immutable release.'
+    amd64_hash=$(sha256_file "$amd64_report")
+    arm64_hash=$(sha256_file "$arm64_report")
+    contract_hash=$(sha256_file "$contract")
+    completed=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    prepare_output "$output"
+    jq -n --arg contractSha256 "$contract_hash" --argjson release "$amd64_identity" \
+      --arg amd64Sha256 "$amd64_hash" --arg arm64Sha256 "$arm64_hash" \
+      --arg amd64Started "$(jq -er '.startedAt' "$amd64_report")" --arg amd64Completed "$(jq -er '.completedAt' "$amd64_report")" \
+      --arg arm64Started "$(jq -er '.startedAt' "$arm64_report")" --arg arm64Completed "$(jq -er '.completedAt' "$arm64_report")" \
+      --arg completedAt "$completed" --slurpfile contract "$contract" '
+        {profile:"yenda-docker-release-qualification-v1",contractSha256:$contractSha256,release:$release,
+         architectures:{amd64:{reportSha256:$amd64Sha256,startedAt:$amd64Started,completedAt:$amd64Completed},arm64:{reportSha256:$arm64Sha256,startedAt:$arm64Started,completedAt:$arm64Completed}},
+         passedScenarios:($contract[0].scenarios | map(.id)),completedAt:$completedAt}
+      ' > "$temporary"
+    jq -e --arg contractHash "$contract_hash" --slurpfile contract "$contract" '
+      def iso: type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$") and ((try fromdateiso8601 catch null) != null);
+      . as $signoff |
+      (keys | sort) == (["architectures","completedAt","contractSha256","passedScenarios","profile","release"] | sort)
+      and .profile == "yenda-docker-release-qualification-v1" and .contractSha256 == $contractHash
+      and (.completedAt | iso)
+      and (.release | keys | sort) == (["applicationIndexDigest","applicationRepository","build","bundleSha256","databaseIndexDigest","databaseRepository","sourceRevision","version"] | sort)
+      and (.release.sourceRevision | test("^[0-9a-f]{40}$"))
+      and (.release.build | type == "number" and floor == . and . >= 1)
+      and (.release.bundleSha256 | test("^[0-9a-f]{64}$"))
+      and (.release.applicationIndexDigest | test("^sha256:[0-9a-f]{64}$"))
+      and (.release.databaseIndexDigest | test("^sha256:[0-9a-f]{64}$"))
+      and (.architectures | keys | sort) == ["amd64","arm64"]
+      and ([.architectures[] | (keys | sort) == ["completedAt","reportSha256","startedAt"]] | all)
+      and ([.architectures[] | (.startedAt | iso) and (.completedAt | iso)] | all)
+      and ([.architectures[].completedAt | fromdateiso8601] | all(. <= ($signoff.completedAt | fromdateiso8601)))
+      and ([.architectures[].reportSha256] | all(test("^[0-9a-f]{64}$")))
+      and .passedScenarios == ($contract[0].scenarios | map(.id))
+    ' "$temporary" >/dev/null || fail 'Could not form a strict two-architecture sign-off.'
+    publish_output "$output" 0644
+    printf 'Merged immutable two-architecture qualification sign-off: %s\n' "$output"
+}
+
+fingerprint() {
+    output=${1:-}; [ -n "$output" ] && [ "$#" -eq 1 ] || { usage >&2; exit 64; }
+    require_tool docker; require_tool jq
+    docker compose version >/dev/null 2>&1 || fail 'Docker Compose v2 is required.'
+    database_hash=$(compose exec -T database sh -ec '
+      temporary_directory=$(mktemp -d /tmp/yenda-qualification-database.XXXXXX)
+      cleanup_dump() { rm -f -- "$temporary_directory/dump" "$temporary_directory/hash"; rmdir "$temporary_directory"; }
+      trap cleanup_dump EXIT HUP INT TERM
+      mkfifo "$temporary_directory/dump"
+      export MYSQL_PWD="$(tr -d "\r\n" < /run/yenda-secrets/root-password)"
+      sha256sum < "$temporary_directory/dump" > "$temporary_directory/hash" &
+      hasher=$!
+      if ! mariadb-dump --user=root --single-transaction --quick --hex-blob --order-by-primary --skip-comments --skip-dump-date yenda > "$temporary_directory/dump"; then
+        wait "$hasher" || true
+        exit 73
+      fi
+      wait "$hasher"
+      cut -d " " -f 1 < "$temporary_directory/hash"
+    ') || fail 'Could not fingerprint the logical database.'
+    schema_hash=$(compose exec -T database sh -ec '
+      temporary_directory=$(mktemp -d /tmp/yenda-qualification-schema.XXXXXX)
+      cleanup_dump() { rm -f -- "$temporary_directory/dump" "$temporary_directory/hash"; rmdir "$temporary_directory"; }
+      trap cleanup_dump EXIT HUP INT TERM
+      mkfifo "$temporary_directory/dump"
+      export MYSQL_PWD="$(tr -d "\r\n" < /run/yenda-secrets/root-password)"
+      sha256sum < "$temporary_directory/dump" > "$temporary_directory/hash" &
+      hasher=$!
+      if ! mariadb-dump --user=root --single-transaction --no-data --skip-comments --skip-dump-date yenda > "$temporary_directory/dump"; then
+        wait "$hasher" || true
+        exit 73
+      fi
+      wait "$hasher"
+      cut -d " " -f 1 < "$temporary_directory/hash"
+    ') || fail 'Could not fingerprint the database schema.'
+    stores=$(compose run --rm --no-deps --entrypoint php bootstrap \
+      /app/docker/ops/yenda-qualification-fingerprint.php) \
+      || fail 'Could not fingerprint the persistent file stores.'
+    media_hash=$(printf '%s\n' "$stores" | sed -n 's/^media=//p')
+    publication_hash=$(printf '%s\n' "$stores" | sed -n 's/^publications=//p')
+    installation_hash=$(printf '%s\n' "$stores" | sed -n 's/^installation=//p')
+    security_hash=$(printf '%s\n' "$stores" | sed -n 's/^security=//p')
+    secrets_hash=$(printf '%s\n' "$stores" | sed -n 's/^secrets=//p')
+    for value in "$database_hash" "$schema_hash" "$media_hash" "$publication_hash" "$installation_hash" "$security_hash" "$secrets_hash"; do
+        printf '%s\n' "$value" | grep -Eq '^[0-9a-f]{64}$' || fail 'A persistent fingerprint is invalid.'
+    done
+    research_hash=$(printf 'database=%s\nmedia=%s\npublications=%s\n' "$database_hash" "$media_hash" "$publication_hash" | sha256_stream)
+    continuity_hash=$(printf 'installation=%s\nsecurity=%s\nsecrets=%s\n' "$installation_hash" "$security_hash" "$secrets_hash" | sha256_stream)
+    recorded=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    prepare_output "$output"
+    jq -n --arg recordedAt "$recorded" --arg database "$database_hash" --arg schema "$schema_hash" \
+      --arg media "$media_hash" --arg publications "$publication_hash" --arg research "$research_hash" \
+      --arg installation "$installation_hash" --arg security "$security_hash" --arg secrets "$secrets_hash" --arg continuity "$continuity_hash" '
+      {profile:"yenda-docker-persistent-fingerprint-v1",recordedAt:$recordedAt,
+       research:{aggregateSha256:$research,databaseSha256:$database,schemaSha256:$schema,mediaSha256:$media,publicationsSha256:$publications},
+       continuity:{aggregateSha256:$continuity,installationSha256:$installation,securitySha256:$security,secretsSha256:$secrets}}
+    ' > "$temporary"
+    jq -e '
+      (keys | sort) == ["continuity","profile","recordedAt","research"]
+      and .profile == "yenda-docker-persistent-fingerprint-v1"
+      and ([.research[],.continuity[]] | all(test("^[0-9a-f]{64}$")))
+    ' "$temporary" >/dev/null || fail 'Could not form the persistent fingerprint.'
+    publish_output "$output" 0600
+    printf 'Recorded content-free persistent fingerprint: %s\n' "$output"
+}
+
+command=${1:-help}
+[ "$#" -eq 0 ] || shift
+case "$command" in
+    init) init_report "$@" ;;
+    fingerprint) fingerprint "$@" ;;
+    record) record_scenario "$@" ;;
+    complete) complete_report "$@" ;;
+    validate)
+        report=${1:-}; [ -n "$report" ] || { usage >&2; exit 64; }; shift
+        complete=0
+        if [ "${1:-}" = --complete ]; then complete=1; shift; fi
+        [ "$#" -eq 0 ] || { usage >&2; exit 64; }
+        validate_report "$report" "$complete"
+        printf 'Valid Yenda Docker qualification report: %s\n' "$report"
+        ;;
+    merge) merge_reports "$@" ;;
+    help|-h|--help) usage ;;
+    *) usage >&2; exit 64 ;;
+esac

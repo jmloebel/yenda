@@ -1,0 +1,401 @@
+{
+  "source": "YendaLegacyREST.java",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "publication/{id}/yendapub.settings.json"
+    },
+    {
+      "method": "GET",
+      "path": "publication/{id}/projectdata.json"
+    },
+    {
+      "method": "POST",
+      "path": "publication/{id}/export"
+    },
+    {
+      "method": "GET",
+      "path": "publication/{id}/img/{uuid}.jpg"
+    },
+    {
+      "method": "GET",
+      "path": "publication/{id}/img/{uuid}_{size}.jpg"
+    },
+    {
+      "method": "GET",
+      "path": "authenticate"
+    },
+    {
+      "method": "GET",
+      "path": "getVersionID"
+    },
+    {
+      "method": "GET",
+      "path": "getClientVersionID"
+    },
+    {
+      "method": "GET",
+      "path": "getCurrentRole/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "adminGetRoleInProject/user/{userID}/project/{projectID}"
+    },
+    {
+      "method": "GET",
+      "path": "getProjects"
+    },
+    {
+      "method": "POST",
+      "path": "sysopCreateUser"
+    },
+    {
+      "method": "GET",
+      "path": "adminGetUserByID/{userID}"
+    },
+    {
+      "method": "GET",
+      "path": "adminGetUserByUserName/{userName}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateUser"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateUserPassword/{userID}"
+    },
+    {
+      "method": "DELETE",
+      "path": "sysopDeleteUser/{userID}"
+    },
+    {
+      "method": "GET",
+      "path": "sysopGetProjectsForUser/{userID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "adminSetProjectRole/project/{projectID}/user/{userID}/role/{role}"
+    },
+    {
+      "method": "POST",
+      "path": "adminAddUserToProject/project/{projectID}/user/{userID}/role/{role}"
+    },
+    {
+      "method": "DELETE",
+      "path": "adminRemoveUserFromProject/project/{projectID}/user/{userID}"
+    },
+    {
+      "method": "POST",
+      "path": "sysopAddUserToProject/project/{projectID}/user/{userID}/role/{role}"
+    },
+    {
+      "method": "DELETE",
+      "path": "sysopRemoveUserFromProject/project/{projectID}/user/{userID}"
+    },
+    {
+      "method": "GET",
+      "path": "sysopGetUsers"
+    },
+    {
+      "method": "GET",
+      "path": "adminGetUsers"
+    },
+    {
+      "method": "GET",
+      "path": "sysopGetUsersForProject/{projectID}"
+    },
+    {
+      "method": "GET",
+      "path": "adminGetProjectUsers/{projectID}"
+    },
+    {
+      "method": "POST",
+      "path": "sysopCreateProject/{adminUsername}/language/{defaultLanguage}"
+    },
+    {
+      "method": "POST",
+      "path": "adminAddLanguageToProject/project/{projectID}/language/{language}"
+    },
+    {
+      "method": "DELETE",
+      "path": "adminRemoveLanguageFromProject/project/{projectID}/language/{language}"
+    },
+    {
+      "method": "POST",
+      "path": "adminAddTemplateToProject/project/{projectID}"
+    },
+    {
+      "method": "GET",
+      "path": "adminUpdateTemplate/template/{templateID}/templateURI/{templateURI}/templateURL/{templateURL}"
+    },
+    {
+      "method": "PATCH",
+      "path": "adminUpdateTemplateSortOrder/{templateID}"
+    },
+    {
+      "method": "DELETE",
+      "path": "adminRemoveTemplateFromProject/{templateID}"
+    },
+    {
+      "method": "POST",
+      "path": "adminAddSetToTemplate/template/{templateID}"
+    },
+    {
+      "method": "POST",
+      "path": "adminCreateSetDisplayName/set/{setID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "adminUpdateSetDisplayName/set/{setID}"
+    },
+    {
+      "method": "DELETE",
+      "path": "adminRemoveSetFromTemplate/{setID}"
+    },
+    {
+      "method": "GET",
+      "path": "getProject/{projectID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateProjectMetadata/{projectID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateProjectStartElement/project/{projectID}/base/{baseID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateProjectDefaultLanguage/project/{projectID}/language/{language}"
+    },
+    {
+      "method": "POST",
+      "path": "createPreference/project/{projectID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updatePreference/pref/{prefID}"
+    },
+    {
+      "method": "DELETE",
+      "path": "deletePreference/{prefID}"
+    },
+    {
+      "method": "GET",
+      "path": "getImportGroup/{projectID}"
+    },
+    {
+      "method": "GET",
+      "path": "getTrashGroup/{projectID}"
+    },
+    {
+      "method": "DELETE",
+      "path": "deleteFromProject/project/{projectID}/base/{baseID}"
+    },
+    {
+      "method": "POST",
+      "path": "sysopUpdateProjectQuota/project/{projectID}/quota/{quota}"
+    },
+    {
+      "method": "DELETE",
+      "path": "sysopDeleteProject/{projectID}"
+    },
+    {
+      "method": "GET",
+      "path": "getProjectTextElements/{projectID}"
+    },
+    {
+      "method": "GET",
+      "path": "getProjectLightTableElements/{projectID}"
+    },
+    {
+      "method": "GET",
+      "path": "getBaseElementByUUID/project/{projectID}/uuid/{uuid}"
+    },
+    {
+      "method": "GET",
+      "path": "getBaseElement/{baseID}"
+    },
+    {
+      "method": "POST",
+      "path": "createObject/project/{projectID}/uuid/{uuid}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateObjectSortOrder/object/{objectID}/sortorder/{sortOrder}"
+    },
+    {
+      "method": "POST",
+      "path": "createView/object/{objectID}/filename/{filename}/repository/{repositoryIDString}/uuid/{uuid}"
+    },
+    {
+      "method": "PATCH",
+      "path": "setDefaultView/object/{objectID}/content/{contentID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateContentOwner/object/{objectID}/content/{contentID}"
+    },
+    {
+      "method": "DELETE",
+      "path": "removeDefaultView/object/{objectID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateViewSortOrder/view/{viewID}/sortorder/{sortOrder}"
+    },
+    {
+      "method": "GET",
+      "path": "getImage/{baseID}/{size}"
+    },
+    {
+      "method": "GET",
+      "path": "getScaledImage/{baseID}/{scale}"
+    },
+    {
+      "method": "POST",
+      "path": "createInscription/object/{objectID}/uuid/{uuid}"
+    },
+    {
+      "method": "POST",
+      "path": "createLayer/{viewID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateLayerProperties"
+    },
+    {
+      "method": "DELETE",
+      "path": "removeLayer/{layerID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "setLayerLink/layer/{layerID}/link/{linkID}"
+    },
+    {
+      "method": "DELETE",
+      "path": "removeLayerLink/{layerID}"
+    },
+    {
+      "method": "POST",
+      "path": "createURL/{projectID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateURL"
+    },
+    {
+      "method": "POST",
+      "path": "createText/project/{projectID}/uuid/{uuid}"
+    },
+    {
+      "method": "POST",
+      "path": "createLightTable/{projectID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateLightTable"
+    },
+    {
+      "method": "GET",
+      "path": "getTagGroups/{projectID}"
+    },
+    {
+      "method": "DELETE",
+      "path": "deleteTagGroup/{baseID}"
+    },
+    {
+      "method": "POST",
+      "path": "createTagGroup/project/{projectID}/uuid/{uuid}"
+    },
+    {
+      "method": "GET",
+      "path": "getTagIDsForBase/{baseID}"
+    },
+    {
+      "method": "GET",
+      "path": "getTagIDsForBaseUUID/project/{projectID}/uuid/{uuid}"
+    },
+    {
+      "method": "GET",
+      "path": "getTagCountForBase/{baseID}"
+    },
+    {
+      "method": "GET",
+      "path": "getTagCountForBaseUUID/project/{projectID}/uuid/{uuid}"
+    },
+    {
+      "method": "GET",
+      "path": "getGroups/{projectID}"
+    },
+    {
+      "method": "POST",
+      "path": "createGroup/project/{projectID}/uuid/{uuid}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateGroupSortOrder/group/{groupID}/sortorder/{sortOrder}"
+    },
+    {
+      "method": "DELETE",
+      "path": "deleteGroup/{groupID}"
+    },
+    {
+      "method": "GET",
+      "path": "getGroupContentQuickInfo/{groupID}"
+    },
+    {
+      "method": "GET",
+      "path": "getBaseQuickInfo/{baseID}"
+    },
+    {
+      "method": "GET",
+      "path": "getBaseQuickInfoByUUID/project/{projectID}/uuid/{uuid}"
+    },
+    {
+      "method": "GET",
+      "path": "moveToGroup/{baseID}/from/{fromGroupID}/to/{toGroupID}"
+    },
+    {
+      "method": "GET",
+      "path": "copyToGroup/{baseID}/to/{groupID}"
+    },
+    {
+      "method": "GET",
+      "path": "moveToTrash/{baseID}"
+    },
+    {
+      "method": "GET",
+      "path": "removeFromGroup/{baseID}/group/{groupID}"
+    },
+    {
+      "method": "GET",
+      "path": "simpleSearch/project/{projectID}/text/{text}/language/{language}"
+    },
+    {
+      "method": "GET",
+      "path": "fieldSearch/project/{projectID}/fields/{text}/language/{language}"
+    },
+    {
+      "method": "GET",
+      "path": "rebuildSearchIndex/project/{projectID}"
+    },
+    {
+      "method": "POST",
+      "path": "createFlexMetadataRecord/{baseID}/language/{language}"
+    },
+    {
+      "method": "GET",
+      "path": "getFlexMetadataRecords/{baseID}"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateFlexMetadataRecords"
+    },
+    {
+      "method": "PATCH",
+      "path": "updateFlexMetadataRecord"
+    }
+  ]
+}

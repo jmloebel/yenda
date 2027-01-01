@@ -1,0 +1,119 @@
+{
+	"provenance": {
+		"auditDate": "2026-07-29",
+		"source": "Read-only structural audit of six local legacy projects",
+		"privacy": "Only aggregate counts and mode sequences were retained. All fixture text and UUIDs below are deterministic synthetic replacements; no research metadata or identifiers were copied.",
+		"projectCount": 6,
+		"persistedModelCount": 2186,
+		"multilineModelCount": 1684,
+		"distinctModeSequenceCount": 30,
+		"maximumObservedChunkCount": 100,
+		"fragmentQualifiedUUIDLinkCount": 592,
+		"emptyChunkCount": 0,
+		"unknownModeCount": 0
+	},
+	"cases": [
+		{
+			"name": "dominant multiline regular model",
+			"observedSequence": "regular",
+			"observedCount": 1805,
+			"model": "{#}regular{#}Anonymisierte Zeile A\nAnonymisierte Zeile B",
+			"chunks": [
+				{"mode": "regular", "text": "Anonymisierte Zeile A\nAnonymisierte Zeile B", "ref": ""}
+			]
+		},
+		{
+			"name": "regular text around fragment-qualified link",
+			"observedSequence": "regular>link>regular",
+			"observedCount": 248,
+			"model": "{#}regular{#}Siehe {#}link:#11111111-1111-4111-8111-111111111111{#}Verweis A{#}regular{#} für den Kontext.",
+			"chunks": [
+				{"mode": "regular", "text": "Siehe ", "ref": ""},
+				{"mode": "link", "text": "Verweis A", "ref": "#11111111-1111-4111-8111-111111111111"},
+				{"mode": "regular", "text": " für den Kontext.", "ref": ""}
+			]
+		},
+		{
+			"name": "two fragment-qualified links in running text",
+			"observedSequence": "regular>link>regular>link>regular",
+			"observedCount": 47,
+			"model": "{#}regular{#}Von {#}link:#11111111-1111-4111-8111-111111111111{#}Verweis A{#}regular{#} zu {#}link:#22222222-2222-4222-8222-222222222222{#}Verweis B{#}regular{#}.",
+			"chunks": [
+				{"mode": "regular", "text": "Von ", "ref": ""},
+				{"mode": "link", "text": "Verweis A", "ref": "#11111111-1111-4111-8111-111111111111"},
+				{"mode": "regular", "text": " zu ", "ref": ""},
+				{"mode": "link", "text": "Verweis B", "ref": "#22222222-2222-4222-8222-222222222222"},
+				{"mode": "regular", "text": ".", "ref": ""}
+			]
+		},
+		{
+			"name": "link-leading annotation",
+			"observedSequence": "link>regular",
+			"observedCount": 15,
+			"model": "{#}link:#33333333-3333-4333-8333-333333333333{#}Verweis C{#}regular{#}: anonymisierte Ergänzung",
+			"chunks": [
+				{"mode": "link", "text": "Verweis C", "ref": "#33333333-3333-4333-8333-333333333333"},
+				{"mode": "regular", "text": ": anonymisierte Ergänzung", "ref": ""}
+			]
+		},
+		{
+			"name": "italic emphasis inside regular text",
+			"observedSequence": "regular>italic>regular",
+			"observedCount": 11,
+			"model": "{#}regular{#}Ein {#}italic{#}kursiver Abschnitt{#}regular{#} im Fließtext.",
+			"chunks": [
+				{"mode": "regular", "text": "Ein ", "ref": ""},
+				{"mode": "italic", "text": "kursiver Abschnitt", "ref": ""},
+				{"mode": "regular", "text": " im Fließtext.", "ref": ""}
+			]
+		},
+		{
+			"name": "repeated bold segments",
+			"observedSequence": "bold>regular>bold>regular",
+			"observedCount": 7,
+			"model": "{#}bold{#}Abschnitt A{#}regular{#}: Wert A\n{#}bold{#}Abschnitt B{#}regular{#}: Wert B",
+			"chunks": [
+				{"mode": "bold", "text": "Abschnitt A", "ref": ""},
+				{"mode": "regular", "text": ": Wert A\n", "ref": ""},
+				{"mode": "bold", "text": "Abschnitt B", "ref": ""},
+				{"mode": "regular", "text": ": Wert B", "ref": ""}
+			]
+		},
+		{
+			"name": "regular text with bold emphasis",
+			"observedSequence": "regular>bold>regular",
+			"observedCount": 2,
+			"model": "{#}regular{#}Vor {#}bold{#}hervorgehoben{#}regular{#} danach.",
+			"chunks": [
+				{"mode": "regular", "text": "Vor ", "ref": ""},
+				{"mode": "bold", "text": "hervorgehoben", "ref": ""},
+				{"mode": "regular", "text": " danach.", "ref": ""}
+			]
+		},
+		{
+			"name": "dense eight-link cross-reference list",
+			"observedSequence": "regular>link>regular>link>regular>link>regular>link>regular>link>regular>link>regular>link>regular>link>regular",
+			"observedCount": 19,
+			"model": "{#}regular{#}Querverweise: {#}link:#11111111-1111-4111-8111-111111111111{#}A{#}regular{#}, {#}link:#22222222-2222-4222-8222-222222222222{#}B{#}regular{#}, {#}link:#33333333-3333-4333-8333-333333333333{#}C{#}regular{#}, {#}link:#44444444-4444-4444-8444-444444444444{#}D{#}regular{#}, {#}link:#55555555-5555-4555-8555-555555555555{#}E{#}regular{#}, {#}link:#66666666-6666-4666-8666-666666666666{#}F{#}regular{#}, {#}link:#77777777-7777-4777-8777-777777777777{#}G{#}regular{#}, {#}link:#88888888-8888-4888-8888-888888888888{#}H{#}regular{#}.",
+			"chunks": [
+				{"mode": "regular", "text": "Querverweise: ", "ref": ""},
+				{"mode": "link", "text": "A", "ref": "#11111111-1111-4111-8111-111111111111"},
+				{"mode": "regular", "text": ", ", "ref": ""},
+				{"mode": "link", "text": "B", "ref": "#22222222-2222-4222-8222-222222222222"},
+				{"mode": "regular", "text": ", ", "ref": ""},
+				{"mode": "link", "text": "C", "ref": "#33333333-3333-4333-8333-333333333333"},
+				{"mode": "regular", "text": ", ", "ref": ""},
+				{"mode": "link", "text": "D", "ref": "#44444444-4444-4444-8444-444444444444"},
+				{"mode": "regular", "text": ", ", "ref": ""},
+				{"mode": "link", "text": "E", "ref": "#55555555-5555-4555-8555-555555555555"},
+				{"mode": "regular", "text": ", ", "ref": ""},
+				{"mode": "link", "text": "F", "ref": "#66666666-6666-4666-8666-666666666666"},
+				{"mode": "regular", "text": ", ", "ref": ""},
+				{"mode": "link", "text": "G", "ref": "#77777777-7777-4777-8777-777777777777"},
+				{"mode": "regular", "text": ", ", "ref": ""},
+				{"mode": "link", "text": "H", "ref": "#88888888-8888-4888-8888-888888888888"},
+				{"mode": "regular", "text": ".", "ref": ""}
+			]
+		}
+	]
+}

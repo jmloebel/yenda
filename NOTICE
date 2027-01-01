@@ -1,0 +1,11 @@
+Yenda
+Copyright 2026 Jens-Martin Loebel, Heinz-Günter Kuper and Yenda contributors
+
+Yenda authors and maintainers:
+Jens-Martin Loebel (@jmloebel)
+Heinz-Günter Kuper (@hgkuper)
+
+Yenda is licensed under the Apache License, Version 2.0. Third-party components
+retain their own copyright and license notices. MediaPipe/MagicTouch notices
+for the bundled browser-local polygon provider are preserved under
+public/third-party/mediapipe/.

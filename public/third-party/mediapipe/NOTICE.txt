@@ -1,0 +1,12 @@
+Yenda bundles the following unmodified third-party artifacts for offline,
+same-origin browser execution:
+
+- MediaPipe Tasks Vision 1.2.2, Copyright 2023 Google LLC, Apache-2.0.
+- MediaPipe MagicTouch float32/1 model, Google, Apache-2.0.
+
+The exact source locations, model card, byte sizes and SHA-256 digests are
+recorded in resources/research-assistance/browser-polygon-artifacts-v1.json.
+No installed Yenda instance downloads these files from Google or sends research
+images to Google. The source URLs are provenance records only.
+
+Apache License, Version 2.0 applies; see LICENSE-2.0.txt in this directory.

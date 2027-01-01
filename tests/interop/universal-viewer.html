@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Universal Viewer 4.4.2 · Yenda interoperability</title>
+    <link rel="stylesheet" href="/interop/viewer.css">
+</head>
+<body>
+<header class="harness-bar">
+    <strong>Universal Viewer 4.4.2</strong>
+    <span id="status" role="status">Preparing authenticated fixture…</span>
+    <a href="/interop/">Harness home</a>
+</header>
+<main id="viewer" class="viewer" aria-label="Universal Viewer interoperability test"></main>
+<script src="/interop/viewer-common.js"></script>
+<script src="/interop/assets/universalviewer/umd/UV.js"></script>
+<script>
+window.YendaInterop.run('universal-viewer', async function (fixture, mountId) {
+    if (!window.UV || typeof window.UV.init !== 'function') {
+        throw new Error('Pinned Universal Viewer bundle did not expose UV.init.');
+    }
+    const viewer = window.UV.init(mountId, {
+        iiifManifestId: fixture.manifestId,
+        configUri: '/interop/assets/universalviewer/uv-iiif-config.json'
+    });
+    window.__YENDA_INTEROP_VIEWER = viewer;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+{
+  "profile": "yenda-assistance-fixtures-v1",
+  "proposals": [
+    {
+      "profile": "yenda-assistance-suggestion-v1",
+      "suggestionId": "c1211f56-d669-4e93-a35f-e796dcbe9a11",
+      "task": "polygon",
+      "state": "READY",
+      "scope": {"projectId": 4, "requestedByUserId": 17},
+      "source": {
+        "entity": {"type": "view", "id": 2050, "uuid": "923a2694-7f91-4a2c-8911-62a31223fc7f"},
+        "fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+        "region": {"kind": "point", "x": 320, "y": 240}
+      },
+      "target": {
+        "entity": {"type": "layer", "id": 2075, "uuid": "ddf76bfc-636c-4f17-81f6-dad948ac855d"},
+        "field": {"kind": "layer-property", "key": "polygons"},
+        "beforeFingerprint": "2222222222222222222222222222222222222222222222222222222222222222"
+      },
+      "generator": {
+        "class": "browser-local",
+        "name": "@mediapipe/tasks-vision interactive-segmenter",
+        "version": "0.10.35",
+        "artifactSha256": "2baa1c9783d03dd26f91e3c49efbcab11dd1361ff80e40e7209e81f84f281b6a",
+        "policyId": "yenda-polygon-suggestion-v1"
+      },
+      "proposal": {
+        "mediaType": "application/vnd.yenda.legacy-polygon",
+        "value": "F;0.125#0.250;0.375#0.250;0.375#0.625;0.125#0.625",
+        "sha256": "3bce6058499842861db6b34dff7c5014f46aa0d5eaffaefea5b91ec56155711a"
+      },
+      "timing": {"requestedAt": 1787911200000, "readyAt": 1787911200250, "expiresAt": 1788516000250}
+    },
+    {
+      "profile": "yenda-assistance-suggestion-v1",
+      "suggestionId": "94b611c6-c261-43eb-a14f-e095e8956753",
+      "task": "transcription",
+      "state": "READY",
+      "scope": {"projectId": 4, "requestedByUserId": 17},
+      "source": {
+        "entity": {"type": "view", "id": 2050, "uuid": "923a2694-7f91-4a2c-8911-62a31223fc7f"},
+        "fingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
+        "region": {"kind": "rectangle", "x": 128, "y": 96, "width": 1024, "height": 512, "rotation": 0}
+      },
+      "target": {
+        "entity": {"type": "layer", "id": 2075, "uuid": "ddf76bfc-636c-4f17-81f6-dad948ac855d"},
+        "field": {"kind": "metadata", "recordId": 5011, "templateId": 12, "setId": 37, "key": "HIBase.annotation", "language": "de", "richText": true},
+        "beforeFingerprint": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "generator": {"class": "self-hosted-worker", "name": "fixture-ocr", "version": "0.0", "artifactSha256": "5555555555555555555555555555555555555555555555555555555555555555", "policyId": "yenda-transcription-fixture-v1"},
+      "proposal": {"mediaType": "text/plain", "language": "de", "value": "Keramikfragment\nInv.-Nr. 42", "sha256": "44605b91b83a1cd47cd23847e38aa7461ed04c55941e7479d94175ae7f146806"},
+      "timing": {"requestedAt": 1787911300000, "readyAt": 1787911301200, "expiresAt": 1788516101200}
+    },
+    {
+      "profile": "yenda-assistance-suggestion-v1",
+      "suggestionId": "42adaac3-bcda-4ce3-ad08-f2303db8b48c",
+      "task": "metadata-value",
+      "state": "READY",
+      "scope": {"projectId": 4, "requestedByUserId": 17},
+      "source": {"entity": {"type": "layer", "id": 2075, "uuid": "ddf76bfc-636c-4f17-81f6-dad948ac855d"}, "fingerprint": "6666666666666666666666666666666666666666666666666666666666666666", "evidenceKind": "selected-transcription"},
+      "target": {"entity": {"type": "object", "id": 2044, "uuid": "0132cb9a-2883-42bf-a6ae-55f913662c85"}, "field": {"kind": "metadata", "recordId": 5004, "templateId": 12, "setId": 41, "key": "catalogue.period", "language": "de", "richText": false}, "beforeFingerprint": "7777777777777777777777777777777777777777777777777777777777777777"},
+      "generator": {"class": "self-hosted-worker", "name": "fixture-extractor", "version": "0.0", "artifactSha256": "8888888888888888888888888888888888888888888888888888888888888888", "policyId": "yenda-metadata-fixture-v1"},
+      "proposal": {"mediaType": "text/plain", "language": "de", "value": "Spätantike", "sha256": "34bf93e1f2bd6eb3366f2e8e12d6783a3702178d3ad144fd565c990b4ea80721"},
+      "timing": {"requestedAt": 1787911400000, "readyAt": 1787911400500, "expiresAt": 1788516200500}
+    },
+    {
+      "profile": "yenda-assistance-suggestion-v1",
+      "suggestionId": "90ce0a42-ab8e-45c2-a1d9-bf5ef1a267f3",
+      "task": "term",
+      "state": "READY",
+      "scope": {"projectId": 4, "requestedByUserId": 17},
+      "source": {"entity": {"type": "object", "id": 2044, "uuid": "0132cb9a-2883-42bf-a6ae-55f913662c85"}, "fingerprint": "9999999999999999999999999999999999999999999999999999999999999999", "evidenceKind": "selected-metadata-value"},
+      "target": {"entity": {"type": "object", "id": 2044, "uuid": "0132cb9a-2883-42bf-a6ae-55f913662c85"}, "field": {"kind": "tag-membership"}, "beforeFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "generator": {"class": "self-hosted-worker", "name": "fixture-ranker", "version": "0.0", "artifactSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "policyId": "yenda-term-fixture-v1"},
+      "proposal": {"mediaType": "application/vnd.yenda.tag-reference+json", "value": "31ae1002-29c4-4a67-9486-0e71d12b4023", "label": "Keramik", "authorityUri": "https://example.org/vocabulary/ceramic", "sha256": "a65249fd18858751f434d78f1ef87a01c1f15ced8d650784d1ec9cf6f6823e35"},
+      "timing": {"requestedAt": 1787911500000, "readyAt": 1787911500450, "expiresAt": 1788516300450}
+    }
+  ]
+}

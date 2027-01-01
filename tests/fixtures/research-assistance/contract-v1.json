@@ -1,0 +1,74 @@
+{
+  "profile": "yenda-research-assistance-architecture-v1",
+  "fingerprintProfile": "yenda-assistance-fingerprint-v1",
+  "registryProfile": "yenda-research-assistance-v1",
+  "states": ["REQUESTED", "RUNNING", "READY", "ADOPTED_TO_DRAFT", "APPLIED", "REJECTED", "FAILED", "CANCELLED", "EXPIRED", "STALE"],
+  "terminalStates": ["APPLIED", "REJECTED", "FAILED", "CANCELLED", "EXPIRED", "STALE"],
+  "transitions": {
+    "REQUESTED": ["RUNNING", "READY", "FAILED", "CANCELLED", "EXPIRED"],
+    "RUNNING": ["READY", "FAILED", "CANCELLED", "EXPIRED"],
+    "READY": ["ADOPTED_TO_DRAFT", "REJECTED", "EXPIRED", "STALE"],
+    "ADOPTED_TO_DRAFT": ["APPLIED", "REJECTED", "EXPIRED", "STALE"],
+    "APPLIED": [],
+    "REJECTED": [],
+    "FAILED": [],
+    "CANCELLED": [],
+    "EXPIRED": [],
+    "STALE": []
+  },
+  "tasks": ["polygon", "transcription", "metadata-value", "term", "similarity"],
+  "writeTasks": ["polygon", "transcription", "metadata-value", "term"],
+  "roles": {
+    "guest": {"request": false, "adopt": false, "configureProject": false, "configureProvider": false},
+    "user": {"request": true, "adopt": true, "configureProject": false, "configureProvider": false},
+    "project-admin": {"request": true, "adopt": true, "configureProject": true, "configureProvider": false},
+    "sysop": {"request": true, "adopt": true, "configureProject": true, "configureProvider": true}
+  },
+  "providerProfiles": {
+    "browser-local": {"researchDataEgress": false, "availableInV1": true, "userEndpointConfiguration": false},
+    "self-hosted-worker": {"researchDataEgress": false, "availableInV1": true, "outboundNetwork": false, "userEndpointConfiguration": false},
+    "operator-approved-remote": {"researchDataEgress": true, "availableInV1": false, "userEndpointConfiguration": false}
+  },
+  "limits": {
+    "requestBytes": 65536,
+    "proposalBytes": 262144,
+    "evidenceBytes": 32768,
+    "localPolygonRasterMaxEdge": 600,
+    "polygonMaxVertices": 400,
+    "ocrMaxPixels": 16777216,
+    "ocrMaxEncodedBytes": 33554432,
+    "ocrWorkerDecodedBytes": 134217728,
+    "transcriptionMaxScalars": 32768,
+    "metadataValueMaxScalars": 8192,
+    "termMaxSuggestions": 8,
+    "similarityPageSize": 40,
+    "activeJobsPerUser": 2,
+    "activeJobsPerProject": 8,
+    "activeJobsPerInstallation": 16,
+    "workerWallSeconds": 120,
+    "adoptionTokenSeconds": 900
+  },
+  "retentionHours": {
+    "workerCrop": 1,
+    "readyResult": 168,
+    "terminalRawPayload": 24,
+    "appliedRawPayload": 24,
+    "contentFreeFailureEvents": 2160
+  },
+  "adoption": {
+    "header": "X-Yenda-Assistance-Adoption",
+    "browserSessionOnly": true,
+    "csrfRequired": true,
+    "oneActiveIntentPerUserTarget": true,
+    "tokenStoredAsSha256Only": true,
+    "authoritativeMutationAllowedOnlyAt": "APPLIED",
+    "atomicWithLegacyWrite": true
+  },
+  "storage": {
+    "tables": ["yenda_assistance_project_task", "yenda_assistance_suggestion", "yenda_assistance_event"],
+    "normalStartupInstallsSchema": false,
+    "normalDeploymentInstallsSchema": false,
+    "databaseBackupIncludesRegistry": true,
+    "workerCropsBackedUp": false
+  }
+}

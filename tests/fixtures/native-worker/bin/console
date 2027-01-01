@@ -1,0 +1,12 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/app.php';
+$root = (string) getenv('YENDA_NATIVE_WORKER_TEST_ROOT');
+// Failure injection occurs before command startup; even exit zero is not an acknowledgement.
+if (is_file($root.'/refuse-worker-boot')) { exit(0); }
+$fixture = nativeWorkerFixture($root);
+$application = new Symfony\Bundle\FrameworkBundle\Console\Application($fixture['kernel']);
+$application->addCommand(new App\Command\LegacyExportWorkerCommand($fixture['exportManager']));
+$application->addCommand(new App\Command\PublicationPreviewWorkerCommand($fixture['previewManager']));
+$application->run();

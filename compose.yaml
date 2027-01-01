@@ -1,0 +1,396 @@
+name: yenda
+
+x-app-image: &app-image
+  image: ${YENDA_APPLICATION_IMAGE_REPOSITORY:-yenda-self-hosted}:${YENDA_IMAGE_TAG:-local}${YENDA_APPLICATION_DIGEST_SUFFIX:-}
+
+x-app-build: &app-build
+  context: .
+  dockerfile: Dockerfile
+  args:
+    YENDA_VERSION: "3.87.40"
+    YENDA_BUILD: "387"
+
+x-app-environment: &app-environment
+  APP_ENV: prod
+  APP_DEBUG: "0"
+  YENDA_DOCKER_MODE: "1"
+  YENDA_HTTP_BIND: ${YENDA_HTTP_BIND:-127.0.0.1}
+  YENDA_TRUSTED_PROXIES: ${YENDA_TRUSTED_PROXIES:-127.0.0.1}
+  YENDA_SETUP_SIGNING_KEY_FILE: ""
+  YENDA_SETUP_PROOF_FILE: ""
+  YENDA_SETUP_WEB_SECRET_DIR: ""
+  YENDA_SETUP_WORKER_SECRET_DIR: ""
+  YENDA_SETUP_DATABASE_SECRET_DIR: ""
+  YENDA_SETUP_RECOVERY_MODE: "0"
+  YENDA_BACKGROUND_WORKER_MODE: queue
+  YENDA_STORAGE_DIR: /srv/yenda/media
+  YENDA_RESEARCH_SEARCH_DIR: /app/var/research-search
+  YENDA_CANONICAL_ORIGIN: ${YENDA_URL:-http://localhost:8080}
+  YENDA_PUBLICATION_ORIGIN: ${YENDA_URL:-http://localhost:8080}
+  YENDA_PUBLICATION_STORAGE_DIR: /srv/yenda/publications
+  YENDA_BACKUP_DIR: /srv/yenda/backups
+  YENDA_PUBLICATION_ENABLED: "0"
+  YENDA_PUBLIC_IIIF_ENABLED: "0"
+  YENDA_RESEARCH_ASSISTANCE_ENABLED: ${YENDA_RESEARCH_ASSISTANCE_ENABLED:-0}
+  YENDA_OCR_COMMAND: /usr/bin/tesseract
+  YENDA_OCR_TESSDATA_DIR: /usr/share/tesseract-ocr/5/tessdata
+  YENDA_PASSWORD_HASH_MIGRATION: "off"
+  YENDA_ACCOUNT_RECOVERY_ENABLED: "0"
+  YENDA_ACCOUNT_RECOVERY_PUBLIC_URL: ""
+  YENDA_ACCOUNT_RECOVERY_FROM_EMAIL: ""
+  YENDA_BROWSER_MFA_ENABLED: "0"
+  YENDA_PASSKEYS_ENABLED: "0"
+  YENDA_PASSKEY_RP_ID: ""
+  YENDA_PASSKEY_RP_NAME: Yenda
+  YENDA_PASSKEY_ALLOWED_ORIGINS: ""
+  YENDA_DEBUG_AUTOLOGIN_USERNAME: ""
+  YENDA_DEBUG_AUTOLOGIN_PASSWORD: ""
+  YENDA_OPERATIONAL_BACKUP_SOURCE: yenda-docker-v1
+  YENDA_OPERATIONAL_RESTORE_DRILL_SOURCE: yenda-docker-v1
+  LOCK_DSN: flock
+  MAILER_DSN: null://null
+
+x-app-volumes: &app-volumes
+  - ${YENDA_DATA_DIR:-./yenda-data}/media:/srv/yenda/media
+  - ${YENDA_DATA_DIR:-./yenda-data}/publications:/srv/yenda/publications
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/installation:/app/var/installation
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/sessions:/app/var/sessions
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/browser-session-revocations:/app/var/browser-session-revocations
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/browser-mfa:/app/var/browser-mfa
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/browser-passkeys:/app/var/browser-passkeys
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/account-recovery-tokens:/app/var/account-recovery-tokens
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/account-security-events:/app/var/account-security-events
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/browser-notification-tokens:/app/var/browser-notification-tokens
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/security-rate-limits:/app/var/security-rate-limits
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/legacy-notifications:/app/var/legacy-notifications
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/legacy-export-jobs:/app/var/legacy-export-jobs
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/publication-preview-jobs:/app/var/publication-preview-jobs
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/research-search:/app/var/research-search
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/assurance:/app/var/operational-assurance
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/status:/app/var/operational-status
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/incidents:/app/var/operational-incidents
+  - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/logs:/app/var/log
+  - ${YENDA_DATA_DIR:-./yenda-data}/secrets/application:/run/yenda-secrets:ro
+
+x-app-runtime: &app-runtime
+  <<: *app-image
+  user: "10001:10001"
+  init: true
+  read_only: true
+  restart: unless-stopped
+  stop_grace_period: 45s
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 256
+  environment: *app-environment
+  volumes: *app-volumes
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=0700,uid=10001,gid=10001
+    - /app/var/cache:rw,noexec,nosuid,nodev,size=256m,mode=0700,uid=10001,gid=10001
+  depends_on:
+    bootstrap:
+      condition: service_completed_successfully
+    database:
+      condition: service_healthy
+    migrations:
+      condition: service_completed_successfully
+  networks: [backend]
+
+services:
+  bootstrap:
+    <<: *app-image
+    build: *app-build
+    user: "0:0"
+    command: ["/data"]
+    entrypoint: ["/usr/local/bin/yenda-bootstrap"]
+    restart: "no"
+    read_only: true
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ${YENDA_DATA_DIR:-./yenda-data}:/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=0700
+
+  database:
+    image: ${YENDA_DATABASE_IMAGE_REPOSITORY:-yenda-mariadb}:${YENDA_DATABASE_IMAGE_TAG:-11.8-local}${YENDA_DATABASE_DIGEST_SUFFIX:-}
+    build:
+      context: docker/mariadb
+      dockerfile: Dockerfile
+      args:
+        YENDA_VERSION: "3.87.40"
+        YENDA_BUILD: "387"
+    user: "10002:10002"
+    init: true
+    read_only: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    environment:
+      MARIADB_ROOT_PASSWORD_FILE: /run/yenda-secrets/root-password
+      MARIADB_DATABASE: yenda
+      MARIADB_INITDB_SKIP_TZINFO: "1"
+    volumes:
+      - ${YENDA_DATA_DIR:-./yenda-data}/database:/var/lib/mysql
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/database:/run/yenda-secrets:ro
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/setup-database:/run/yenda-setup-database:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=0700,uid=10002,gid=10002
+      - /run/mysqld:rw,noexec,nosuid,nodev,size=32m,mode=0750,uid=10002,gid=10002
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/yenda-db-health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    networks: [backend]
+
+  setup:
+    <<: *app-image
+    user: "10001:10001"
+    init: true
+    command: ["setup"]
+    read_only: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    environment:
+      <<: *app-environment
+      YENDA_SETUP_SIGNING_KEY_FILE: /run/yenda-setup-worker/request-signing-key
+      YENDA_SETUP_WEB_SECRET_DIR: /run/yenda-setup-web
+      YENDA_SETUP_WORKER_SECRET_DIR: /run/yenda-setup-worker
+      YENDA_SETUP_DATABASE_SECRET_DIR: /run/yenda-setup-database
+    volumes:
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/installation:/app/var/installation
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/status:/app/var/operational-status
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/logs:/app/var/log
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/application:/run/yenda-secrets:ro
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/setup-web:/run/yenda-setup-web
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/setup-worker:/run/yenda-setup-worker
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/setup-database:/run/yenda-setup-database
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=10001,gid=10001
+      - /app/var/cache:rw,noexec,nosuid,nodev,size=128m,mode=0700,uid=10001,gid=10001
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/yenda-health", "setup"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      database:
+        # The setup reconciler must still start if database health deliberately
+        # fails because a post-READY setup account awaits revocation.
+        condition: service_started
+    networks: [backend]
+
+  migrations:
+    <<: *app-image
+    user: "10001:10001"
+    init: true
+    # The compatibility guard lets an exact-image rollback to the last
+    # pre-gate release remain restartable. Such an image has no reviewed
+    # schema command, so the additive tables are deliberately left in place.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        if [ ! -f /app/src/Command/DockerSchemaExtensionsCommand.php ]; then
+          echo 'Yenda schema gate is not present in this rollback image; existing additive tables remain untouched.';
+          exit 0;
+        fi;
+        exec /usr/local/bin/yenda-entrypoint migrations
+    read_only: true
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    environment: *app-environment
+    volumes:
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/installation:/app/var/installation
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/logs:/app/var/log
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/application:/run/yenda-secrets:ro
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/operations:/run/yenda-operations-secrets:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=10001,gid=10001
+      - /app/var/cache:rw,noexec,nosuid,nodev,size=128m,mode=0700,uid=10001,gid=10001
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      database:
+        condition: service_healthy
+      setup:
+        condition: service_healthy
+    networks: [backend]
+
+  web:
+    <<: *app-runtime
+    command: ["web"]
+    environment:
+      <<: *app-environment
+      YENDA_SETUP_SIGNING_KEY_FILE: /run/yenda-setup-web/request-signing-key
+      YENDA_SETUP_PROOF_FILE: /run/yenda-setup-web/remote-proof
+    volumes:
+      - ${YENDA_DATA_DIR:-./yenda-data}/media:/srv/yenda/media
+      - ${YENDA_DATA_DIR:-./yenda-data}/publications:/srv/yenda/publications
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/installation:/app/var/installation
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/sessions:/app/var/sessions
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/browser-session-revocations:/app/var/browser-session-revocations
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/browser-mfa:/app/var/browser-mfa
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/browser-passkeys:/app/var/browser-passkeys
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/account-recovery-tokens:/app/var/account-recovery-tokens
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/account-security-events:/app/var/account-security-events
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/browser-notification-tokens:/app/var/browser-notification-tokens
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/security-rate-limits:/app/var/security-rate-limits
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/legacy-notifications:/app/var/legacy-notifications
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/legacy-export-jobs:/app/var/legacy-export-jobs
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/publication-preview-jobs:/app/var/publication-preview-jobs
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/research-search:/app/var/research-search
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/assurance:/app/var/operational-assurance
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/status:/app/var/operational-status
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/incidents:/app/var/operational-incidents
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/logs:/app/var/log
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/application:/run/yenda-secrets:ro
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/setup-web:/run/yenda-setup-web:ro
+    ports:
+      - ${YENDA_HTTP_BIND:-127.0.0.1}:${YENDA_HTTP_PORT:-8080}:8080
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/yenda-health", "web"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [ingress, backend]
+
+  notifications:
+    <<: *app-runtime
+    command: ["notifications"]
+    expose: ["8081"]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/yenda-health", "notifications"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  jobs:
+    <<: *app-runtime
+    command: ["jobs"]
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/yenda-health", "jobs"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  assistance:
+    <<: *app-image
+    user: "10001:10001"
+    init: true
+    command: ["assistance"]
+    read_only: true
+    restart: unless-stopped
+    stop_grace_period: 135s
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: "1.0"
+    environment: *app-environment
+    volumes:
+      - ${YENDA_DATA_DIR:-./yenda-data}/media:/srv/yenda/media:ro
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/logs:/app/var/log
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/application:/run/yenda-secrets:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=0700,uid=10001,gid=10001
+      - /app/var/cache:rw,noexec,nosuid,nodev,size=128m,mode=0700,uid=10001,gid=10001
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      database:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    networks: [backend]
+
+  operations:
+    <<: *app-image
+    profiles: [operations]
+    user: "10001:10001"
+    init: true
+    entrypoint: ["/usr/local/bin/yenda-entrypoint", "operations"]
+    command: ["about"]
+    read_only: true
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    environment: *app-environment
+    volumes:
+      - ${YENDA_DATA_DIR:-./yenda-data}/media:/srv/yenda/media
+      - ${YENDA_DATA_DIR:-./yenda-data}/publications:/srv/yenda/publications
+      - ${YENDA_DATA_DIR:-./yenda-data}/backups:/srv/yenda/backups:ro
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/installation:/app/var/installation
+      - ${YENDA_DATA_DIR:-./yenda-data}/application-state/operational/logs:/app/var/log
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/application:/run/yenda-secrets:ro
+      - ${YENDA_DATA_DIR:-./yenda-data}/secrets/operations:/run/yenda-operations-secrets:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=10001,gid=10001
+      - /app/var/cache:rw,noexec,nosuid,nodev,size=128m,mode=0700,uid=10001,gid=10001
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      database:
+        condition: service_started
+    networks: [backend]
+
+  yenda-ops:
+    <<: *app-image
+    profiles: [operations]
+    user: "0:0"
+    init: true
+    entrypoint: ["/usr/local/bin/yenda-ops"]
+    command: ["help"]
+    read_only: true
+    restart: "no"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    environment:
+      YENDA_DATA_ROOT: /data
+      YENDA_BACKUP_KEY_FILE: /run/yenda-backup-key
+    volumes:
+      - ${YENDA_DATA_DIR:-./yenda-data}:/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=0700
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      database:
+        condition: service_started
+    networks: [backend]
+
+networks:
+  ingress:
+  backend:
+    internal: true

@@ -1,0 +1,30 @@
+{
+  "profile": "yenda-assistance-fingerprint-v1",
+  "source": {
+    "material": {
+      "projectId": 4,
+      "viewId": 2074,
+      "viewUuid": "11111111-1111-4111-8111-111111111111",
+      "mediaHash": "4f89d317b9ee21b5",
+      "width": 2400,
+      "height": 1600,
+      "seedX": 708,
+      "seedY": 422
+    },
+    "sha256": "3d9200a2b778328fa375bdb04b6b6b25f2880af572ae7216788fdccea0f08570"
+  },
+  "targetBefore": {
+    "material": {
+      "projectId": 4,
+      "layerId": 2075,
+      "layerUuid": "22222222-2222-4222-8222-222222222222",
+      "property": "polygons",
+      "value": "R;0.1#0.1;0.3#0.1;0.3#0.3;0.1#0.3"
+    },
+    "sha256": "39d1f3ec4b8dfaacb639c81365112082ec857d78fcea5bcf2269d5048c41335b"
+  },
+  "value": {
+    "material": "R;0.1#0.1;0.3#0.1;0.3#0.3;0.1#0.3|F;0.2#0.2;0.4#0.2;0.3#0.5",
+    "sha256": "2afcd28cf102336f4938d67fe331b9d7f0972ab8e9207c796f3884ed08a66b3f"
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "@context": "https://app.example.org/contexts/yenda-research-graph/1",
+  "@id": "https://app.example.org/iiif/3/publication/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/revision/cccccccc-cccc-4ccc-8ccc-cccccccccccc/graph",
+  "@type": [
+    "dcmitype:Dataset",
+    "prov:Entity"
+  ],
+  "dcterms:conformsTo": {
+    "@id": "https://app.example.org/profiles/yenda-research-graph/1"
+  },
+  "dcterms:identifier": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "dcterms:isVersionOf": {
+    "@id": "https://app.example.org/id/publication/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+  },
+  "prov:wasDerivedFrom": {
+    "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+  },
+  "prov:generatedAtTime": {
+    "@value": "2026-08-23T12:00:00.123Z",
+    "@type": "xsd:dateTime"
+  },
+  "dcterms:hasPart": [
+    {
+      "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/object/11111111-1111-4111-8111-111111111111"
+    },
+    {
+      "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/view/33333333-3333-4333-8333-333333333333"
+    },
+    {
+      "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/layer/55555555-5555-4555-8555-555555555555"
+    },
+    {
+      "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/tag/99999999-9999-4999-8999-999999999999"
+    }
+  ],
+  "@graph": [
+    {
+      "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "@type": [
+        "yenda:Project",
+        "dcmitype:Collection"
+      ],
+      "dcterms:title": [
+        {
+          "@value": "Synthetic archaeological fixture",
+          "@language": "en"
+        }
+      ],
+      "dcterms:hasPart": [
+        {
+          "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/object/11111111-1111-4111-8111-111111111111"
+        }
+      ]
+    },
+    {
+      "@id": "https://app.example.org/id/publication/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "@type": "yenda:Publication",
+      "dcterms:isPartOf": {
+        "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      },
+      "dcterms:hasVersion": {
+        "@id": "https://app.example.org/iiif/3/publication/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/revision/cccccccc-cccc-4ccc-8ccc-cccccccccccc/graph"
+      }
+    },
+    {
+      "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/object/11111111-1111-4111-8111-111111111111",
+      "@type": "yenda:ResearchObject",
+      "dcterms:isPartOf": {
+        "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      },
+      "yenda:iiifResource": {
+        "@id": "https://app.example.org/iiif/3/publication/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/revision/cccccccc-cccc-4ccc-8ccc-cccccccccccc/object/11111111-1111-4111-8111-111111111111/manifest"
+      },
+      "yenda:hasView": [
+        {
+          "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/view/33333333-3333-4333-8333-333333333333"
+        }
+      ]
+    },
+    {
+      "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/view/33333333-3333-4333-8333-333333333333",
+      "@type": "yenda:View",
+      "dcterms:isPartOf": {
+        "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/object/11111111-1111-4111-8111-111111111111"
+      },
+      "yenda:iiifResource": {
+        "@id": "https://app.example.org/iiif/3/publication/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/revision/cccccccc-cccc-4ccc-8ccc-cccccccccccc/view/33333333-3333-4333-8333-333333333333/canvas"
+      },
+      "yenda:hasLayer": [
+        {
+          "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/layer/55555555-5555-4555-8555-555555555555"
+        }
+      ]
+    },
+    {
+      "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/layer/55555555-5555-4555-8555-555555555555",
+      "@type": "yenda:Layer",
+      "dcterms:isPartOf": {
+        "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/view/33333333-3333-4333-8333-333333333333"
+      },
+      "yenda:polygonModel": "F;0.1#0.1;0.6#0.1;0.4#0.7",
+      "dcterms:subject": [
+        {
+          "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/tag/99999999-9999-4999-8999-999999999999"
+        }
+      ]
+    },
+    {
+      "@id": "https://app.example.org/id/project/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/entity/tag/99999999-9999-4999-8999-999999999999",
+      "@type": "skos:Concept",
+      "skos:prefLabel": [
+        {
+          "@value": "Pottery",
+          "@language": "en"
+        }
+      ],
+      "skos:exactMatch": [
+        {
+          "@id": "https://vocab.getty.edu/aat/300010797"
+        }
+      ]
+    }
+  ]
+}

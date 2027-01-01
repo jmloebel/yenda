@@ -1,0 +1,5 @@
+services:
+    App\Logging\DebugFilteringLogger:
+        decorates: logger
+        arguments:
+            $inner: '@App\Logging\DebugFilteringLogger.inner'

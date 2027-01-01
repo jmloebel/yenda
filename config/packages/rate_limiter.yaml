@@ -1,0 +1,87 @@
+framework:
+    rate_limiter:
+        authentication_client:
+            policy: fixed_window
+            limit: 30
+            interval: '15 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        authentication_identity:
+            policy: fixed_window
+            limit: 5
+            interval: '15 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        authentication_credential_burst:
+            policy: fixed_window
+            limit: 1
+            interval: '2 seconds'
+            cache_pool: app.authentication_rate_limit_cache
+        suspicious_requests:
+            policy: fixed_window
+            limit: 60
+            interval: '5 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        account_recovery_request_client:
+            policy: fixed_window
+            limit: 5
+            interval: '1 hour'
+            cache_pool: app.authentication_rate_limit_cache
+        account_recovery_request_identity:
+            policy: fixed_window
+            limit: 3
+            interval: '1 hour'
+            cache_pool: app.authentication_rate_limit_cache
+        account_recovery_sysop_user:
+            policy: fixed_window
+            limit: 3
+            interval: '1 hour'
+            cache_pool: app.authentication_rate_limit_cache
+        project_user_directory_search:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: app.authentication_rate_limit_cache
+        account_recovery_reset_client:
+            policy: fixed_window
+            limit: 10
+            interval: '15 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        account_recovery_reset_token:
+            policy: fixed_window
+            limit: 5
+            interval: '15 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        browser_mfa_challenge_client:
+            policy: fixed_window
+            limit: 15
+            interval: '15 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        browser_mfa_challenge:
+            policy: fixed_window
+            limit: 5
+            interval: '15 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        browser_mfa_management_client:
+            policy: fixed_window
+            limit: 20
+            interval: '15 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        browser_passkey_authentication_client:
+            policy: fixed_window
+            limit: 15
+            interval: '15 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        browser_passkey_management_client:
+            policy: fixed_window
+            limit: 20
+            interval: '15 minutes'
+            cache_pool: app.authentication_rate_limit_cache
+        docker_setup_client:
+            policy: fixed_window
+            limit: 5
+            interval: '1 hour'
+            cache_pool: app.authentication_rate_limit_cache
+        docker_setup_installation:
+            policy: fixed_window
+            limit: 10
+            interval: '1 hour'
+            cache_pool: app.authentication_rate_limit_cache

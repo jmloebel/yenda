@@ -84,7 +84,7 @@ test('versioned demo package verifies XML, media, expected graph and expected jo
 	let demoPackage = await loadFixturePackage();
 
 	assert.equal(demoPackage.manifest.profile, 'yenda-demo-petal-package-v1');
-	assert.equal(demoPackage.manifest.packageVersion, '2.0.0');
+	assert.equal(demoPackage.manifest.packageVersion, '2.0.1');
 	assert.deepEqual(demoPackage.companionFiles.map(file => file.webkitRelativePath), views.map(uuid => `img/${uuid}.jpg`));
 	for ( let [index, file] of demoPackage.companionFiles.entries() ) {
 		assert.equal(file.type, 'image/jpeg');
@@ -116,6 +116,24 @@ test('the demo credits its photographer in every language', async () => {
 	assert.equal(xml.match(/<dc:source>congerdesign \(Pixabay\), CC0 1\.0<\/dc:source>/g).length, views.length * 2);
 	assert.match(notice, /congerdesign/);
 	assert.equal(localization.match(/'firstSession\.demo\.attribution': '[^']*congerdesign/g).length, 2);
+});
+
+test('the demo is complete in English and German and tells users how to switch', async () => {
+	let xml = new DOMParser().parseFromString(await read('project.xml'), 'application/xml');
+	let items = new Map();
+	for ( let description of Array.from(xml.getElementsByTagName('rdf:Description')) ) {
+		let id = description.getAttribute('rdf:about');
+		let fields = Array.from(description.childNodes).filter(node => node.nodeType === 1 && node.textContent.trim() !== '').map(node => node.nodeName);
+		items.set(id, {...items.get(id), [description.getAttribute('xml:lang')]: fields});
+	}
+	assert.equal(items.size, 1 + Object.values(expectedGraph.identities).flat().length);
+	for ( let [id, languages] of items ) {
+		assert.deepEqual(Object.keys(languages).sort(), ['de', 'en'], id);
+		assert.deepEqual(languages.de, languages.en, id);
+	}
+	let text = Array.from(xml.getElementsByTagName('text'))[0].textContent;
+	assert.match(text, /switch the language at the top right to read it in German/);
+	assert.match(text, /oben rechts die Sprache umschalten und es auf Englisch lesen/);
 });
 
 test('tampered demo artifacts fail closed before any Project write', async () => {

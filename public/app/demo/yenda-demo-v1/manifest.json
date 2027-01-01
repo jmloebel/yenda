@@ -1,7 +1,7 @@
 {
   "profile": "yenda-demo-petal-package-v1",
   "version": 1,
-  "packageVersion": "2.0.0",
+  "packageVersion": "2.0.1",
   "id": "yenda-demo-travel-keepsakes-v1",
   "title": {
     "de": "Yenda-Demoprojekt: Reiseerinnerungen",
@@ -17,8 +17,8 @@
   "projectXml": {
     "path": "project.xml",
     "fileName": "project.xml",
-    "sha256": "d7cad350524e23dd35e5a787220543c7f9b67d2635682892c9492f0fef25b519",
-    "bytes": 14761
+    "sha256": "815e918289bd08afe5691ddfc2f106a2f80c333a32993147d3b06c8200d3a275",
+    "bytes": 15024
   },
   "media": [
     {

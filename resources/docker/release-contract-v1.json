@@ -1,7 +1,7 @@
 {
   "profile": "yenda-docker-release-contract-v1",
-  "version": "3.87.48",
-  "build": 395,
+  "version": "3.87.49",
+  "build": 396,
   "installationProfile": "yenda-docker-installation-state-v1",
   "legacySchema": {
     "profile": "yenda-legacy-doctrine-mysql-v1",
@@ -53,7 +53,7 @@
     {"version": "3.87.37", "minimumBuild": 384, "maximumBuild": 384},
     {"version": "3.87.38", "minimumBuild": 385, "maximumBuild": 385},
     {"version": "3.87.39", "minimumBuild": 386, "maximumBuild": 386},
-    {"version": "3.87.48", "minimumBuild": 395, "maximumBuild": 395}
+    {"version": "3.87.49", "minimumBuild": 396, "maximumBuild": 396}
   ],
   "rollbackFloor": {"version": "3.80.0", "build": 338},
   "automaticSchema": {

@@ -3,58 +3,28 @@
 if (typeof elasticlunr === 'undefined') importScripts('libs/elasticlunr.min.js');
 var data = null;
 
-function getMDValue(record, key, richtext = false, astext = false) {
-		var value = null;
-		if ( record.contents ) record.contents.forEach(function(md) { if ( md.key && md.key == key ) value = md.value; });
-		if ( value && richtext ) {
-			if (value == '') return '';
-			if ( !astext ) value = value.replace(/(?:\r\n|\r|\n)/g, '<br>');
-			value = value.trim();
-			while ( value.endsWith('<br>') ) value = value.substring(0,value.length-4);
-			var chunks = value.split('{#}');
-			var parsedvalue = '';
-			while ( chunks.length > 0 ) {
-				var chunk = chunks.shift();
-				if ( chunk.length == 0 ) continue;
-				switch (chunk) {
-				case 'regular':
-					parsedvalue += chunks.shift();
-					break;
-				case 'bold':
-					parsedvalue += '<b>'+chunks.shift()+'</b>';
-					break;
-				case 'italic':
-					parsedvalue += '<i>'+chunks.shift()+'</i>';
-					break;
-				case 'underline':
-					parsedvalue += '<u>'+chunks.shift()+'<u>';
-					break;
-				case 'subscript':
-					parsedvalue += '<sub>'+chunks.shift()+'<sub>';
-					break;
-				case 'superscript':
-					parsedvalue += '<sup>'+chunks.shift()+'<sup>';
-					break;
-				case 'literal':
-					var literal = chunks.shift();
-					// TODO parse literal
-					parsedvalue += literal;
-					break;
-				default:
-					var link = chunk.split(':')[1];
-//					if ( link.startsWith('#') ) link = link.substring(1);
-					var linkelement = '<a href="'+link+'">'+chunks.shift()+'</a>';
-					parsedvalue += linkelement;
-				}
-			}
-			value = parsedvalue;
-		}
-		if ( value != null ) value = value.trim();
-		return value;
+// The index needs plain words: formatting disappears, and line breaks separate words.
+function plainRichtext(value) {
+	var modes = ['regular', 'bold', 'italic', 'underline', 'subscript', 'superscript'];
+	var chunks = value.split('{#}');
+	var plain = '';
+	for ( var index = 0; index < chunks.length; index++ ) {
+		var mode = chunks[index];
+		if ( !mode ) continue;
+		if ( mode === 'literal' ) plain += (chunks[++index] || '').replace(/<[^>]*>/g, ' ');
+		else if ( modes.indexOf(mode) >= 0 || mode.indexOf('link:') === 0 ) plain += chunks[++index] || '';
+		else plain += mode;
 	}
+	return plain.replace(/\{\\#\}/g, '{#}');
+}
 
-
-
+function getMDValue(record, key, richtext = false) {
+	var value = null;
+	if ( record.contents ) record.contents.forEach(function(md) { if ( md.key && md.key == key ) value = md.value; });
+	if ( value && richtext ) value = plainRichtext(value);
+	if ( value != null ) value = value.trim();
+	return value;
+}
 
 self.addEventListener("message", function(e) {
 	data = e.data;
@@ -123,7 +93,7 @@ self.addEventListener("message", function(e) {
 					var template = data.templates[templatekey];
 					if ( template.namespacePrefix == 'HIBase' ) return;
 					template.entries.forEach(function(entry) {
-						var value = getMDValue(mditem, template.namespacePrefix+'.'+entry.tagname , entry.richtext);
+						var value = getMDValue(mditem, template.namespacePrefix+'.'+entry.tagname, entry.richText);
 						if ( value ) doc[template.namespacePrefix+'.'+entry.tagname] = value;
 					});
 				});
@@ -131,7 +101,7 @@ self.addEventListener("message", function(e) {
 			if ( titlekey ) doc.title = getMDValue(mditem, titlekey, false);
 			// Objects can have several titles; the Title filter finds them by any of these.
 			if ( item.base == 'YLObject' ) doc.title = [data.objectTitleKey, 'dc.title', 'HIBase.title'].map(function(key) {
-				return key ? getMDValue(mditem, key, false) : null;
+				return key ? getMDValue(mditem, key, true) : null;
 			}).filter(function(title, index, titles) { return title && titles.indexOf(title) === index; }).join(' ') || null;
 			if ( sourcekey ) doc.source = getMDValue(mditem, sourcekey, false);
 			if ( annotationkey ) doc.annotation = getMDValue(mditem, annotationkey, true);

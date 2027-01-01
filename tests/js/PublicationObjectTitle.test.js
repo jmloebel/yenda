@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {runInNewContext} from 'node:vm';
 import {publicationDOM} from './helpers/publication-dom.js';
+import {runSearchWorker, searchLibrary} from './helpers/publication-search.js';
 
 function objectWith(contents) {
 	return {
@@ -76,20 +75,9 @@ test('other content keeps using its own title', (t) => {
 	assert.deepEqual(publication.searchResults(), ['Essay']);
 });
 
-const viewerRoot = new URL('../../public/app/previewer/yendapub/js/', import.meta.url);
-const searchLibrary = readFileSync(new URL('libs/elasticlunr.min.js', viewerRoot), 'utf8');
-const searchWorker = readFileSync(new URL('yenda.pub.search.js', viewerRoot), 'utf8');
-
-// Runs the shipped search worker on exactly what the viewer posts to it.
+// Answers the viewer with what the shipped search worker makes of its message.
 class SearchWorker {
-	postMessage(data) {
-		let receive;
-		runInNewContext(searchLibrary + '\n;\n' + searchWorker, {
-			console: {log() {}, warn() {}},
-			self: {addEventListener(type, listener) { receive = listener; }, postMessage: (reply) => this.onmessage({data: reply})}
-		});
-		receive({data: structuredClone(data)});
-	}
+	postMessage(data) { this.onmessage({data: runSearchWorker(data).reply}); }
 	terminate() {}
 }
 

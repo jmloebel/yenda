@@ -1,6 +1,6 @@
 import {executePeTALImport} from './PeTALImportExecutor.js';
 import {inspectXMLImportFile, XML_IMPORT_EXPECTED_FORMATS} from './XMLImportInspector.js';
-import {loadDemoProjectPackage} from './DemoProjectPackage.js';
+import {getDemoViewMedia, loadDemoProjectPackage} from './DemoProjectPackage.js';
 
 export class DemoProjectInstallError extends Error {
 	constructor(code, cause=null) {
@@ -139,8 +139,12 @@ async function verifyImportedGraph(manager, manifest) {
 	let tagUUIDs = new Set((tags || []).map((tag) => tag && tag.uuid));
 	if ( !(identities.groups || []).every((uuid) => groupUUIDs.has(uuid)) ) return false;
 	if ( !(identities.tags || []).every((uuid) => tagUUIDs.has(uuid)) ) return false;
-	let view = await manager.getBaseElement(identities.views[0]).catch(() => null);
-	return !!view && view.hash === manifest.media[0].sha256;
+	for ( let uuid of identities.views ) {
+		let view = await manager.getBaseElement(uuid).catch(() => null);
+		let media = getDemoViewMedia(manifest, uuid);
+		if ( !view || !media || view.hash !== media.sha256 ) return false;
+	}
+	return true;
 }
 
 export async function installDemoProject({manager, project=null, packageLoader=loadDemoProjectPackage, onProgress=null}={}) {

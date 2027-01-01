@@ -1,11 +1,29 @@
 {
   "profile": "yenda-demo-expected-ui-journey-v1",
   "steps": [
-    {"id": "groups", "expect": "Open the regular group and see one Object plus one Text."},
-    {"id": "search", "expect": "Find German or English titles and the Demonstration tag in project search."},
-    {"id": "object", "expect": "Open the Object and its synthetic 640x400 View."},
-    {"id": "layers", "expect": "Inspect a rectangle and a free polygon with bilingual annotations."},
-    {"id": "link", "expect": "Follow the central Layer link to the bilingual research-question Text."},
-    {"id": "preview", "expect": "Open Publication preview from the imported start Object."}
+    {
+      "id": "groups",
+      "expect": "Open the regular group \"Travel keepsakes\" and see four Objects plus one Text."
+    },
+    {
+      "id": "search",
+      "expect": "Find German or English titles and the Photography tag in project search."
+    },
+    {
+      "id": "object",
+      "expect": "Open the Object \"Still life with luggage\" and its photograph."
+    },
+    {
+      "id": "layers",
+      "expect": "Inspect four colored free polygons with bilingual annotations."
+    },
+    {
+      "id": "link",
+      "expect": "Follow the Lens Layer link to the bilingual research-question Text."
+    },
+    {
+      "id": "preview",
+      "expect": "Open Publication preview from the imported start Object."
+    }
   ]
 }

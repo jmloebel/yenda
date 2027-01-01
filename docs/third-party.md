@@ -26,7 +26,15 @@ In particular:
   artifact contract under `resources/research-assistance/`.
 - The separate MariaDB image includes GPL-licensed database components. A
   container label is not a substitute for their redistribution/source obligations.
-- The included demo's rights are recorded beside it in
+- The photograph on the title (login) screen, `public/img/login-backdrop.jpg`, is
+  [Camera, luggage, Polaroid photos](https://pixabay.com/photos/camera-luggage-polaroid-photos-514992/)
+  by [congerdesign](https://pixabay.com/users/congerdesign-509903/) on Pixabay.
+  It was published there on 2014-11-04. Pixabay's
+  [terms](https://pixabay.com/service/terms/) place content published before
+  2019-01-09 under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- The included demo project and the screenshots in the README use the same
+  photograph. The demo's rights are recorded beside it in
   `public/app/demo/yenda-demo-v1/NOTICE.md`.
 
 Before publishing binary/container distributions, retain the dependency license

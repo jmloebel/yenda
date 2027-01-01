@@ -2886,6 +2886,7 @@ export default class LayerPolygonEditorView extends GUIView {
 	
 	updateLanguage() {
 		if (!this._ui.buttons || !this._ui.buttons.freeform) return;
+		this.title = t('polygons.title');
 		this._ui.buttons.freeform.ui.attr('title', t('polygons.freeform'));
 		this._ui.buttons.freehand.ui.attr('title', t('polygons.freehand'));
 		this._ui.buttons.smart.ui.attr('title', t('polygons.smart'));

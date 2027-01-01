@@ -8,6 +8,7 @@ import {publicationDOM} from './helpers/publication-dom.js';
 
 import LayerPolygonEditorView from '../../public/js/gui/views/LayerPolygonEditorView.js';
 import {legacyRichTextClipboardToEditorHTML} from '../../public/js/util/LegacyRichTextCodec.js';
+import {setUILocale} from '../../public/js/util/Localization.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -112,6 +113,24 @@ test('every displayed editor polygon opts into direct path dragging', (context) 
 	editor._createPolygonLayer([[1, 2], [3, 4], [5, 6]], layer, 'F');
 	assert.equal(captured.options.draggable, true);
 	assert.equal(captured.options.fillOpacity, 0.5);
+});
+
+test('the annotation panel heading follows the interface language', (context) => {
+	context.after(() => setUILocale('de', {persist: false}));
+	let button = () => ({ui: {attr() {}}});
+	let editor = Object.create(LayerPolygonEditorView.prototype);
+	editor._ui = {buttons: Object.fromEntries(
+		['freeform', 'freehand', 'smart', 'rectangle', 'circle', 'arrow', 'isolation'].map((name) => [name, button()])
+	)};
+	editor._renderSmartReview = () => {};
+	let headings = [];
+	Object.defineProperty(editor, 'title', {set(title) { headings.push(title); }});
+
+	for ( let locale of ['en', 'de'] ) {
+		setUILocale(locale, {persist: false});
+		editor.updateLanguage();
+	}
+	assert.deepEqual(headings, ['Annotate regions', 'Bereiche annotieren']);
 });
 
 test('selected polygons can be nudged without normalizing untouched models', () => {

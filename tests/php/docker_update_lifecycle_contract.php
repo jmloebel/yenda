@@ -82,7 +82,7 @@ try {
     $updatedState = $stateStore->read();
     $plan = $lifecycle->rollbackPlan($updateID);
 
-    safetyBackup($backups, $rollbackBackup, 'pre-rollback-safety', $installationID, '3.87.40', 387);
+    safetyBackup($backups, $rollbackBackup, 'pre-rollback-safety', $installationID, '3.87.42', 389);
     $rollbackPrepared = $lifecycle->prepareRollback($updateID, $rollbackBackup);
     $rolledBack = $lifecycle->commitRollback($updateID);
     $rolledBackState = $stateStore->read();
@@ -103,7 +103,7 @@ try {
 
     $audit = json_decode((string) file_get_contents($installation.'/update-history/'.$updateID.'.json'), true, flags: JSON_THROW_ON_ERROR);
     $results = [
-        'embedded release contract matches the canonical release identity' => $contract->target() === ['version' => '3.87.40', 'build' => 387],
+        'embedded release contract matches the canonical release identity' => $contract->target() === ['version' => '3.87.42', 'build' => 389],
         'candidate explicitly declares the previous installed release readable' => $contract->accepts('3.80.0', 338),
         'update preparation records exact source target schema and safety backup identities' => $prepared['status'] === 'PREPARED'
             && $prepared['safetyBackupId'] === $sourceBackup
@@ -113,8 +113,8 @@ try {
             && $prepared['automaticSchema'] === $contract->automaticSchema(),
         'only the matching prepared operation is visible during activation' => $pending === $updateID,
         'health-gated commit advances only installation release metadata' => $committed['status'] === 'COMPLETED'
-            && $updatedState['installedVersion'] === '3.87.40'
-            && $updatedState['installedBuild'] === 387
+            && $updatedState['installedVersion'] === '3.87.42'
+            && $updatedState['installedBuild'] === 389
             && $updatedState['schemaExtensionsProfile'] === 'yenda-docker-schema-extensions-v1'
             && $updatedState['doctrineMigrationVersion'] === 'DoctrineMigrations\\Version20260831000000'
             && $updatedState['previousVersion'] === '3.80.0'
@@ -124,8 +124,8 @@ try {
             'databaseImage' => $sourceDatabase,
             'sourceVersion' => '3.80.0',
             'sourceBuild' => 338,
-            'targetVersion' => '3.87.40',
-            'targetBuild' => 387,
+            'targetVersion' => '3.87.42',
+            'targetBuild' => 389,
         ],
         'backup-gated rollback restores the recorded release identity' => $rollbackPrepared['status'] === 'ROLLBACK_PREPARED'
             && $rolledBack['status'] === 'ROLLED_BACK'

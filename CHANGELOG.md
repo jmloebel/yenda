@@ -1,6 +1,6 @@
 # Release notes
 
-## 3.87.43 · Build 390 — Community release candidate
+## 3.87.44 · Build 391 — Community release candidate
 
 This release brings the browser-based Yenda editor, HyperImage legacy-compatible Symfony
 service, separate Sysop interface, Docker first-run setup, guarded native

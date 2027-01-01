@@ -117,7 +117,7 @@
 				var item = YendaPub.findItem(result.ref);
 
 				if ( item.metadata ) item.metadata.forEach(function(record) {
-					var container = YendaPub._getSidebarItem(record, 'HIBase.comment', YendaPub.getItemIcon(item, true));
+					var container = YendaPub._getSidebarItem(record, 'HIBase.comment', YendaPub.getItemIcon(item, true), null, YendaPub._getItemTitle(item, record));
 					container.click(function() {
 	//					YendaPub.controls.sidebar.close();
 						YendaPub.displayItem(item);
@@ -286,8 +286,7 @@
 			
 			content.metadata.forEach(function(mditem) {
 				var active = (YendaPub.state.lang == mditem.language) ? 'yendapub-lang-active' : '';
-				var titlekey = content.base == 'YLInscription' ? 'HIBase.content' : 'HIBase.title';
-				var title = YendaPub._getMDHTML(mditem, titlekey, content.base == 'YLInscription');
+				var title = content.base == 'YLInscription' ? YendaPub._getMDHTML(mditem, 'HIBase.content', true) : YendaPub._escapeHTMLText(YendaPub._getItemTitle(content, mditem));
 				listItem += '<div class="yendapub-lang yendapub-lang-'+YendaPub._escapeHTMLText(mditem.language)+' '+active+'">'+title+'</div>';
 			});
 			if ( content.base == 'YLURL' ) {
@@ -698,17 +697,14 @@
 	YendaPub.setTitleBar = function() {		
 		var item = YendaPub.state.item;
 		var subinfo = '';
-		var titlekey = 'HIBase.title';
 		$('#yendapub-titlebar').empty();
-		if ( item.base == 'YLObject' ) if ( YendaPub.data.objectTitleKey ) titlekey = YendaPub.data.objectTitleKey;		
 		if ( item.base == 'YLInscription' ) {
 			subinfo = '&nbsp;('+YendaPub.getItemIcon(item)+')';
 			item = YendaPub.state.curView;
 		}
 		item.metadata.forEach(function(mditem) {
 			var active = (YendaPub.state.lang == mditem.language) ? 'yendapub-lang-active' : '';
-			var title = YendaPub._getMDValue(mditem, titlekey);
-			if ( !title || title.length == 0 ) title = YendaPub.t('content.unnamed');
+			var title = YendaPub._getItemTitle(item, mditem) || YendaPub.t('content.unnamed');
 			var titleElement = $('<span class="yendapub-lang yendapub-lang-'+YendaPub._escapeHTMLText(mditem.language)+' '+active+'">'+YendaPub.getItemIcon(item)+subinfo+'&nbsp;&nbsp;<span></span></span>');
 			titleElement.find('span').text(title);
 			$('#yendapub-titlebar').append(titleElement);
@@ -997,6 +993,16 @@
 		return value;
 	}
 
+	// Objects prefer the project's title field, then the same fallbacks as IIIF and the search index.
+	YendaPub._getItemTitle = function(item, record) {
+		var keys = item.base == 'YLObject' ? [YendaPub.data.objectTitleKey, 'dc.title', 'HIBase.title'] : ['HIBase.title'];
+		for ( var i = 0; i < keys.length; i++ ) {
+			var title = keys[i] ? YendaPub._getMDValue(record, keys[i]) : null;
+			if ( title ) return title;
+		}
+		return '';
+	}
+
 	YendaPub._escapeHTMLText = function(value) {
 		return String(value == null ? '' : value)
 			.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -1043,11 +1049,10 @@
 		return parts.join('<br>');
 	}
 	
-	YendaPub._getSidebarItem = function(mditem, mdcontent, classname, size) {
+	YendaPub._getSidebarItem = function(mditem, mdcontent, classname, size, title) {
 		var langclass = 'yendapub-lang yendapub-lang-'+mditem.language;
 		if ( mditem.language == YendaPub.state.lang ) langclass += ' yendapub-lang-active'
-		var header = YendaPub._getMDValue(mditem, 'HIBase.title');
-		if ( !header || header.length == 0 ) header = YendaPub.t('content.unnamed');
+		var header = title || YendaPub._getMDValue(mditem, 'HIBase.title') || YendaPub.t('content.unnamed');
 		var details = YendaPub._getMDValue(mditem, mdcontent, true, true);
 		if ( !details || details.length == 0 ) details = "&nbsp;";
 		var sizeinfo = '';
